@@ -1,0 +1,64 @@
+# Orbit Salvage
+
+Pilot a salvage tug through six sectors. Tow gold crates to the cyan dock or release them mid-swing and let gravity finish the delivery.
+
+**[Play in your browser](https://mohansai25-prime.github.io/OrbitSalvage/)** · [Download the Unity project](https://github.com/Mohansai25-Prime/OrbitSalvage/archive/refs/heads/main.zip) · [Play offline](https://mohansai25-prime.github.io/OrbitSalvage/OrbitSalvage-Offline.zip)
+
+[![Orbit Salvage title screen showing a rescue tug towing a gold cargo crate above a planet](menu.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
+
+## Your first delivery
+
+Choose **Launch mission**. Hold the left mouse button over the gold crate. When its target turns cyan, press **Space** to connect the magnetic tether. Steer back toward the dock. On the next run, try releasing the crate early so it coasts through the ring.
+
+| Action | Control |
+| --- | --- |
+| Thrust | WASD, arrow keys or hold the left mouse button to steer |
+| Attach or release a crate | Space or right-click |
+| Brake | Hold Shift |
+| Pause or resume | P or Escape |
+| Retry the sector | R |
+| Sound | M |
+| Pick a sector from the title or map | 1–6 |
+
+On a phone, turn the screen sideways, hold to steer and tap **Tether** or **Release**. To play without a connection, extract the offline ZIP and open the HTML file in a browser.
+
+## Six sectors
+
+The first mission introduces towing. Later sectors add competing gravity wells, moving patrol mines and multiple crates. Hard impacts break the link and cost one hull point. Each sector awards up to three stars for delivering all cargo, finishing within the target time and taking no damage. Records stay on the device.
+
+[![Last orbit with three planets, moving mines, three crates and a cyan docking station](flight.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
+
+## Open in Unity
+
+1. Extract the [source archive](https://github.com/Mohansai25-Prime/OrbitSalvage/archive/refs/heads/main.zip) or clone this repository.
+2. In Unity Hub, choose **Projects → Add → Add project from disk** and select the folder containing Assets, Packages and ProjectSettings. Use Unity 6.3 LTS (6000.3).
+3. Open [Assets/OrbitSalvage.unity](Assets/OrbitSalvage.unity) in the Editor and press **Play**. The camera, ship and interface appear at runtime. Click the Game tab to give it keyboard focus.
+
+The public copy has no Unity Cloud association and needs no service credentials. In the Inspector, set **Starting Sector** and enable **Skip Title** on the Orbit Salvage object to test a specific level.
+
+## How the game works
+
+- [Flight.cs](Assets/Flight.cs) advances a fixed-step simulation at 120 updates per second. Planetary gravity bends the flight path. A damped spring transfers force along the tether while preserving sideways momentum. A line-segment test prevents towing through a planet.
+- [Display.cs](Assets/Display.cs) draws the instruments, menus, flight effects and sector map. [SalvageGame.cs](Assets/SalvageGame.cs) connects the simulation to an orthographic camera, pooled Unity sprite renderers, sound and local records.
+- [flight.js](flight.js) and [player.js](player.js) run the browser edition using Canvas 2D. The browser edition shares gameplay logic with the Unity project. It is a JavaScript adaptation, and GitHub Pages serves it directly.
+
+## Run and test locally
+
+From the repository root, run the following command and visit <http://127.0.0.1:8000/>.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+After editing the shared C# rules, run `python3 sync_web.py` to refresh the browser logic. This [small translator](sync_web.py) handles the syntax used by this project. Review its output when adding new language features. The offline download is a separate snapshot.
+
+Run the standalone [flight checks](FlightTests.cs) with Mono. They test tether range and obstruction, damage protection, restart, pause, scoring, persistence and a complete route through each sector.
+
+```sh
+mcs -out:FlightTests.exe Assets/Flight.cs Assets/Display.cs FlightTests.cs
+mono FlightTests.exe
+```
+
+## Credits
+
+Created by Mohan Sai Koppisetti with AI assistance. The title artwork was generated for Orbit Salvage. Gameplay sprites and sound effects were created procedurally. [Space Grotesk](Assets/Resources/space-grotesk-OFL.txt), [DM Mono](Assets/Resources/dm-mono-OFL.txt) and [Montserrat](Assets/Resources/montserrat-OFL.txt) are included under their SIL Open Font Licenses.
