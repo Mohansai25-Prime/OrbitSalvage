@@ -20,7 +20,7 @@ namespace OrbitSalvage
         readonly Font[] fonts = new Font[3];
         int used;
         Camera sceneCamera;
-        AudioSource speaker, motor, result;
+        AudioSource speaker, motor, result, music;
         bool focused = true;
         GUIStyle style;
         float scale, left, top;
@@ -49,6 +49,8 @@ namespace OrbitSalvage
             result = Channel(.8f);
             motor = Channel(0);
             motor.loop = true;
+            music = Channel(0);
+            music.loop = true;
             fonts[0] = Resources.Load<Font>("SpaceGrotesk_700Bold");
             fonts[1] = Resources.Load<Font>("DMMono_400Regular");
             fonts[2] = Resources.Load<Font>("Montserrat_700Bold_Italic");
@@ -61,6 +63,12 @@ namespace OrbitSalvage
             AudioClip engine;
             if (clips.TryGetValue("engine",out engine)) motor.clip = engine;
             game.Init(this);
+            AudioClip score;
+            if (clips.TryGetValue("ion-drift",out score)) {
+                music.clip=score;
+                music.Play();
+            }
+            MixAudio();
             game.sector = Mathf.Clamp(startingSector,1,6)-1;
             if (skipTitle) game.Start(game.sector);
             Resize();
@@ -83,6 +91,11 @@ namespace OrbitSalvage
             Vector3 mouse=Input.mousePosition;
             game.pointerX=(mouse.x-left)/scale;
             game.pointerY=(Screen.height-mouse.y-top)/scale;
+            if (game.audioOpen || Input.GetKeyDown(KeyCode.V)) {
+                steering=false;
+                if (game.audioOpen) MixerInput(); else game.Action("audio");
+                MixAudio(); Paint(); return;
+            }
             if (Input.GetKeyDown(KeyCode.M)) game.Action("mute");
             if (Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)) game.Action("back");
             else if (Input.GetKeyDown(KeyCode.R)) game.Action("restart");
@@ -97,7 +110,7 @@ namespace OrbitSalvage
                 Paint();
                 steering=!game.Click() && game.state==Flight.Playing && game.pointerY>84 && game.pointerY<630;
             }
-            if (!Input.GetMouseButton(0) || game.state!=Flight.Playing) steering=false;
+            if (!Input.GetMouseButton(0) || game.state!=Flight.Playing || game.audioOpen) steering=false;
             double x=0, y=0;
             if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) y--;
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) y++;
@@ -118,9 +131,77 @@ namespace OrbitSalvage
         {
             focused=active;
             if (!active) {
-                steering=false;
+                steering=false; slider=0;
+                if (game.audioOpen) game.SaveVolumes();
+                if (music!=null) music.Pause();
                 if (game.state==Flight.Playing && game.underway) game.state=Flight.Paused;
                 StopAudio();
+            } else if (music!=null) music.UnPause();
+        }
+
+        int slider = 0, selected = 1;
+
+        void VolumeRow(int row, int level, int y, string label, string color)
+        {
+            double knob=396+4.88*level;
+            game.Txt(label,396,y-42,24,selected==row ? color : Flight.White);
+            game.Txt(level+"%",884,y-42,22,color,1,2);
+            game.Tile(640,y,488,10,Flight.Dim);
+            if (level>0) game.Tile((knob+396)*.5,y,knob-396,10,color);
+            game.Pic("dot",knob,y,32,32,0,color);
+            game.Pic("dot",knob,y,17,17,0,Flight.White);
+        }
+
+        void PaintMixer()
+        {
+            game.hover=""; game.focus=-1; game.jx=game.jy=0;
+            game.Pic("sky",640,360,1280,720);
+            game.Tile(640,360,1280,720,Flight.Ink,.52);
+            game.Tile(640,360,632,540,Flight.Dim,1,"panel");
+            game.Tile(640,360,628,536,"091830",1,"panel");
+            game.Pic("emblem",414,154,39,39,game.age*.15,Flight.Aqua);
+            game.Txt("Audio mix",452,154,38);
+            game.Mini(game.muted ? "UNMUTE" : "MUTE ALL","mute",817,154,136);
+            game.Txt("ION DRIFT   /   ORIGINAL SCORE",396,210,16,Flight.Aqua,1);
+            VolumeRow(1,game.musicLevel,310,"Music",Flight.Aqua);
+            VolumeRow(2,game.sfxLevel,414,"SFX",Flight.Gold);
+            game.Button("Test SFX","test",505,511,218);
+            game.Button("Done","audio",773,511,218,true);
+            game.Txt("Drag or use arrow keys    /    M mute    /    V close",640,578,15,Flight.Soft,1,1);
+        }
+
+        void ChangeLevel(int row, int value)
+        {
+            selected=row;
+            game.SetVolume(row==1 ? "music" : "sfx", value);
+        }
+
+        void MixerInput()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.V)) {
+                game.Action("audio"); slider=0; return;
+            }
+            if (Input.GetKeyDown(KeyCode.M)) game.Action("mute");
+            if (Input.GetKeyDown(KeyCode.UpArrow)) selected=1;
+            if (Input.GetKeyDown(KeyCode.DownArrow)) selected=2;
+            int step=Input.GetKeyDown(KeyCode.LeftArrow) ? -5 : (Input.GetKeyDown(KeyCode.RightArrow) ? 5 : 0);
+            if (step!=0) {
+                ChangeLevel(selected,(selected==1 ? game.musicLevel : game.sfxLevel)+step);
+                game.SaveVolumes();
+            }
+            if (Input.GetMouseButtonDown(0)) {
+                Paint();
+                if (game.Over(640,310,530,62)) slider=1;
+                else if (game.Over(640,414,530,62)) slider=2;
+                else if (game.hover=="test") game.Cue("hook");
+                else if (game.hover!="") game.Click();
+            }
+            if (slider!=0) {
+                ChangeLevel(slider,Mathf.RoundToInt(((float)game.pointerX-396)/4.88f));
+                if (!Input.GetMouseButton(0)) {
+                    slider=0;
+                    game.SaveVolumes();
+                }
             }
         }
 
@@ -128,7 +209,7 @@ namespace OrbitSalvage
         {
             used=0;
             captions.Clear();
-            game.Render();
+            if (game.audioOpen) PaintMixer(); else game.Render();
             for (int i=used;i<pool.Count;i++) pool[i].enabled=false;
         }
 
@@ -212,12 +293,24 @@ namespace OrbitSalvage
             motor.volume=0;
         }
 
-        void OnDisable() { StopAudio(); }
+        void OnDisable()
+        {
+            StopAudio();
+            if (music!=null) music.Pause();
+            if (game.audioOpen) game.SaveVolumes();
+        }
+        void OnEnable() { if (focused && music!=null) music.UnPause(); }
 
         void MixAudio()
         {
-            if (!focused || game.muted || motor.clip==null) return;
-            float target = .8f*(float)game.EngineLevel();
+            if (!focused) return;
+            float gain=(float)game.EffectsGain();
+            speaker.volume=result.volume=gain;
+            music.volume=game.muted || game.musicLevel==0 ? 0 :
+                Mathf.MoveTowards(music.volume,(float)game.MusicGain(),Time.unscaledDeltaTime*2);
+            if (motor.clip==null) return;
+            float target = gain*(float)game.EngineLevel();
+            if (gain==0 || game.audioOpen) motor.volume=0;
             if (target>0 && !motor.isPlaying) motor.Play();
             motor.volume = Mathf.MoveTowards(motor.volume,target,Time.unscaledDeltaTime*2.8f);
             motor.pitch = Mathf.MoveTowards(motor.pitch,(float)game.EnginePitch(),Time.unscaledDeltaTime*3);
@@ -228,7 +321,8 @@ namespace OrbitSalvage
         {
             AudioClip clip;
             if (!focused || !clips.TryGetValue(id,out clip)) return;
-            if (id=="launch" || game.state==Flight.Paused || game.state==Flight.Home || game.state==Flight.Map)
+            speaker.volume=result.volume=(float)game.EffectsGain();
+            if (game.audioOpen || id=="launch" || game.state==Flight.Paused || game.state==Flight.Home || game.state==Flight.Map)
                 StopAudio();
             // Let the impact or delivery transient come through before the result.
             if (id=="win" || id=="fail") {
@@ -239,7 +333,7 @@ namespace OrbitSalvage
         public int Read(string key) { return PlayerPrefs.GetInt("OrbitSalvage.v1."+key,0); }
         public void Store(string key,int value)
         {
-            if (key=="mute" && value==1) StopAudio();
+            if (key=="mute" && value==1) { StopAudio(); music.volume=0; }
             PlayerPrefs.SetInt("OrbitSalvage.v1."+key,value);
             PlayerPrefs.Save();
         }

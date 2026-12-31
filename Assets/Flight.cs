@@ -39,7 +39,9 @@ namespace OrbitSalvage
         public double noticeTime = 0, pulse = 0, pulseX = 0, pulseY = 0, shake = 0;
         public string notice = "", flashColor = "FFFFFF";
         public bool muted = false, underway = false;
-        public bool inRange = false;
+        public bool inRange = false, audioOpen = false, nearMine = false;
+        public int musicLevel = 42, sfxLevel = 80;
+        public double nextWarning = 0;
         public double nextPing = 0, nextBrake = 0;
         public Body tug = new Body(0, 0), dock = new Body(0, 0), hook = null;
         public Body[] cargo = new Body[4], worlds = new Body[4], hazards = new Body[5];
@@ -59,6 +61,11 @@ namespace OrbitSalvage
         {
             io = bridge;
             muted = io.Read("mute") == 1;
+            // Store 1..101 so zero (no saved value) differs from a silent channel.
+            int music = io.Read("musicVolume");
+            int effects = io.Read("sfxVolume");
+            if (music>0) musicLevel=Math.Min(100,music-1);
+            if (effects>0) sfxLevel=Math.Min(100,effects-1);
             for (int i = 0; i < Count; i++) {
                 best[i] = io.Read("time" + i);
                 stars[i] = io.Read("stars" + i);
@@ -68,17 +75,36 @@ namespace OrbitSalvage
         public double Dist(double x, double y) { return Math.Sqrt(x*x + y*y); }
         public double Gap(Body a, Body b) { return Dist(a.x-b.x, a.y-b.y); }
         public double Limit(double x, double low, double high) { return Math.Max(low, Math.Min(high, x)); }
-        public void Cue(string id) { if (!muted) io.Sound(id); }
+        public void Cue(string id) { if (!muted && sfxLevel>0) io.Sound(id); }
+
+        public void SetVolume(string channel, int value)
+        {
+            int level = Math.Max(0,Math.Min(100,value));
+            if (channel=="music") musicLevel=level;
+            else if (channel=="sfx") sfxLevel=level;
+        }
+        public void SaveVolumes()
+        {
+            io.Store("musicVolume",musicLevel+1);
+            io.Store("sfxVolume",sfxLevel+1);
+        }
+        public double MusicGain()
+        {
+            if (muted) return 0;
+            double mix = audioOpen ? 1 : (state==Paused ? .42 : (state==Won || state==Lost ? .58 : 1));
+            return musicLevel*.01*mix;
+        }
+        public double EffectsGain() { return muted ? 0 : sfxLevel*.01; }
 
         // The two players share throttle, braking and load response. The bridge smooths changes.
         public double EngineLevel()
         {
-            if (muted || state!=Playing) return 0;
-            return .22*boost*(1-.78*brake);
+            if (muted || sfxLevel==0 || audioOpen || state!=Playing) return 0;
+            return .29*boost*(1-.78*brake);
         }
         public double EnginePitch()
         {
-            return .86+.37*Limit(Dist(tug.vx,tug.vy)/372,0,1)-(hook==null ? 0 : .09);
+            return .78+.53*Limit(Dist(tug.vx,tug.vy)/372,0,1)-(hook==null ? 0 : .09);
         }
 
         public void SetDock(double x, double y)
@@ -97,7 +123,8 @@ namespace OrbitSalvage
             clock = delay = shield = noticeTime = shake = boost = brake = pulse = 0;
             hook = null;
             underway = inRange = false;
-            nextPing = nextBrake = 0;
+            nextPing = nextBrake = nextWarning = 0;
+            nearMine = false;
             paid = shots = total = planets = mines = rating = 0;
             lives = 3;
             par = times[sector];
@@ -133,6 +160,13 @@ namespace OrbitSalvage
                 Cue("click");
                 return;
             }
+            if (cmd=="audio") {
+                audioOpen=!audioOpen;
+                if (!audioOpen) SaveVolumes();
+                Cue("click");
+                return;
+            }
+            if (audioOpen) return;
             if (cmd == "go") {
                 if (state == Home || state == Guide || state == Map) Start(sector);
                 else if (state == Won) {
@@ -187,7 +221,7 @@ namespace OrbitSalvage
 
         public void Toggle()
         {
-            if (state != Playing) return;
+            if (state != Playing || audioOpen) return;
             if (hook != null) {
                 hook.thrown=true;
                 hook.vx+=tug.vx*.30; hook.vy+=tug.vy*.30;
@@ -292,11 +326,19 @@ namespace OrbitSalvage
                 }
             }
             Move(tug,dt,stop ? 9.8 : 1.22,372);
+            double closest=10000;
             for (int i=0; i<mines; i++) {
                 double dx=tug.x-hazards[i].x, dy=tug.y-MineY(i), d=Dist(dx,dy);
+                closest=Math.Min(d,closest);
                 if (d<42 && shield<=0) { Hit(); tug.vx=245*dx/Math.Max(d,1); tug.vy=245*dy/Math.Max(d,1); }
             }
             if (state!=Playing) return;
+            // Use separate entry and exit radii to prevent chirps along the boundary.
+            if (closest>155) nearMine=false;
+            if (!nearMine && closest<122 && shield<=0) {
+                nearMine=true;
+                if (clock>=nextWarning) { Cue("warning"); nextWarning=clock+1.8; }
+            }
             for (int i=0; i<total; i++) {
                 Body b=cargo[i];
                 if (!b.free || b.banked) continue;
@@ -316,7 +358,7 @@ namespace OrbitSalvage
         {
             double delta=Limit(seconds,0,.1);
             age+=delta;
-            if (state!=Playing) return;
+            if (audioOpen || state!=Playing) return;
             noticeTime=Math.Max(0,noticeTime-delta);
             delay+=delta;
             while (delay>=Step && state==Playing) { Tick(x,y,stop); delay-=Step; }

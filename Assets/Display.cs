@@ -81,7 +81,7 @@ namespace OrbitSalvage
             Button("Launch mission", "go",210,519,266,true);
             Button("Sector map", "map",451,519,179);
             Mini("HOW TO FLY", "guide",153,596,151);
-            Mini(muted ? "SOUND  OFF" : "SOUND  ON", "mute",320,596,148);
+            Mini(muted ? "AUDIO  OFF" : "AUDIO  MIX", "audio",320,596,148);
             Txt("01 — 06    /    ORBITAL CONTRACTS",78,673,15,Soft,1);
         }
 
@@ -121,12 +121,12 @@ namespace OrbitSalvage
                 Txt(first,x+12,468,20,White,0,1); Txt(second,x+12,497,20,Soft,0,1);
             }
             Button("Start flying", "go",640,591,245,true);
-            Txt("Mouse   /   Hold left to steer     Right click to link     P pause     R restart     M sound",640,673,16,Soft,1,1);
+            Txt("Mouse   /   Hold left to steer     Right click to link     P pause     R restart     V audio     M mute",640,673,16,Soft,1,1);
         }
 
         public void ResultPage()
         {
-            Brand(); Mini(muted ? "SOUND OFF" : "SOUND ON","mute",1162,49,144);
+            Brand(); Mini(muted ? "AUDIO  OFF" : "AUDIO  MIX","audio",1162,49,144);
             bool success=state==Won, paused=state==Paused;
             Txt("SECTOR "+Digit(sector+1)+"    /    "+titles[sector],640,142,21,Aqua,1,1);
             string title=success ? (sector==5 ? "Last orbit cleared" : "Cargo secured") : (paused ? "Flight paused" : "Hull breached");
@@ -227,7 +227,7 @@ namespace OrbitSalvage
             for (int i=0;i<3;i++) Tile(506+33*i,55,27,12,i<lives ? Aqua : Dim,1,"key");
             Txt("TIME   /   PAR "+par+"s",670,27,14,Soft,1);
             Txt(TimeText(clock),669,54,23,clock<=par ? White : Gold);
-            Mini(muted ? "M  OFF" : "M  ON","mute",950,42,103);
+            Mini(muted ? "MUTED" : "AUDIO","audio",946,42,108);
             Mini("R  RETRY","restart",1072,42,110);
             Mini("P  PAUSE","back",1197,42,114);
             Tile(640,675,1280,90,Ink,.95); Tile(640,630,1280,1,Dim);
