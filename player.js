@@ -1,13 +1,87 @@
 "use strict";
-const assets = {"art":{"cover":"cover.webp","crate":"Assets/Resources/crate.png","dock":"Assets/Resources/dock.png","dot":"Assets/Resources/dot.png","emblem":"Assets/Resources/emblem.png","flare":"Assets/Resources/flare.png","halo":"Assets/Resources/halo.png","key":"Assets/Resources/key.png","medal":"Assets/Resources/medal.png","mine":"Assets/Resources/mine.png","orbit":"Assets/Resources/orbit.png","panel":"Assets/Resources/panel.png","sky":"sky.webp","target":"Assets/Resources/target.png","tug":"Assets/Resources/tug.png","white":"Assets/Resources/white.png","world0":"Assets/Resources/world0.png","world1":"Assets/Resources/world1.png","world2":"Assets/Resources/world2.png","world3":"Assets/Resources/world3.png"},"sfx":{"click":"Assets/Resources/click.wav","dock":"Assets/Resources/dock.wav","drop":"Assets/Resources/drop.wav","fail":"Assets/Resources/fail.wav","hit":"Assets/Resources/hit.wav","hook":"Assets/Resources/hook.wav","launch":"Assets/Resources/launch.wav","miss":"Assets/Resources/miss.wav","win":"Assets/Resources/win.wav"},"fonts":["Assets/Resources/SpaceGrotesk_700Bold.ttf","Assets/Resources/DMMono_400Regular.ttf","Assets/Resources/Montserrat_700Bold_Italic.ttf"]};
+const assets = {"art":{"cover":"cover.webp","crate":"Assets/Resources/crate.png","dock":"Assets/Resources/dock.png","dot":"Assets/Resources/dot.png","emblem":"Assets/Resources/emblem.png","flare":"Assets/Resources/flare.png","halo":"Assets/Resources/halo.png","key":"Assets/Resources/key.png","medal":"Assets/Resources/medal.png","mine":"Assets/Resources/mine.png","orbit":"Assets/Resources/orbit.png","panel":"Assets/Resources/panel.png","sky":"sky.webp","target":"Assets/Resources/target.png","tug":"Assets/Resources/tug.png","white":"Assets/Resources/white.png","world0":"Assets/Resources/world0.png","world1":"Assets/Resources/world1.png","world2":"Assets/Resources/world2.png","world3":"Assets/Resources/world3.png"},"sfx":{"brake":"Assets/Resources/brake.wav?v=2","click":"Assets/Resources/click.wav?v=2","dock":"Assets/Resources/dock.wav?v=2","drop":"Assets/Resources/drop.wav?v=2","engine":"Assets/Resources/engine.wav?v=2","fail":"Assets/Resources/fail.wav?v=2","hit":"Assets/Resources/hit.wav?v=2","hook":"Assets/Resources/hook.wav?v=2","launch":"Assets/Resources/launch.wav?v=2","miss":"Assets/Resources/miss.wav?v=2","ready":"Assets/Resources/ready.wav?v=2","sling":"Assets/Resources/sling.wav?v=2","snap":"Assets/Resources/snap.wav?v=2","win":"Assets/Resources/win.wav?v=2"},"fonts":["Assets/Resources/SpaceGrotesk_700Bold.ttf","Assets/Resources/DMMono_400Regular.ttf","Assets/Resources/Montserrat_700Bold_Italic.ttf"]};
 const canvas=document.querySelector("canvas"),ctx=canvas.getContext("2d",{alpha:false});
 let game,down=new Set(),braking=false,drag=false,px=-100,py=-100,previous=0;
-const palette=new Map(),art={},sounds={},labels=[];
+const palette=new Map(),art={},labels=[];
 const faces=["Grotesk","DM","Headline"];
+// Decode once per clip. A user gesture unlocks playback on mobile and in the portfolio.
+function createMixer(files){
+ const Context=window.AudioContext||window.webkitAudioContext;
+ const tracks=new Map(),voices=new Set();
+ let context,engineClip,motor,volume,generation=0;
+ const urls=Object.entries(files);
+ const bytes=urls.map(([,src])=>fetch(src).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
+ function unlock(){
+  if(!Context)return;
+  if(!context){
+   try{context=new Context()}catch{return}
+   urls.forEach(([key],index)=>{
+    const decoded=bytes[index].then(b=>b?context.decodeAudioData(b):null).catch(()=>null);
+    tracks.set(key,decoded);
+    if(key==="engine")decoded.then(buffer=>{
+     if(!buffer)return;
+     engineClip=buffer;
+     volume=context.createGain();
+     volume.gain.value=0;
+     volume.connect(context.destination);
+    });
+   });
+  }
+  if(context.state!=="running")context.resume().catch(()=>{});
+ }
+ for(const event of ["pointerdown","keydown","touchend","click"])
+  window.addEventListener(event,unlock,{capture:true,passive:true});
+
+ function stop(){
+  generation++;
+  for(const source of voices)source.stop();
+  voices.clear();
+  if(motor){motor.stop();motor.disconnect();motor=null}
+  if(volume){volume.gain.cancelScheduledValues(context.currentTime);volume.gain.value=0}
+ }
+ function play(key){
+  if(!context||!tracks.has(key)||document.hidden)return;
+  if(key==="launch"||[0,2,5].includes(game.status.state))stop();
+  const token=generation;
+  const delay=key==="win" ? .26 : key==="fail" ? .19 : 0;
+  const start=context.currentTime+delay;
+  tracks.get(key).then(buffer=>{
+   if(!buffer||token!==generation||game.status.muted||document.hidden||context.currentTime-start>.55)return;
+   const source=context.createBufferSource(), gain=context.createGain();
+   gain.gain.value=.8;
+   source.buffer=buffer;
+   source.connect(gain).connect(context.destination);
+   if(voices.size>=8){const first=voices.values().next().value;first.stop();voices.delete(first)}
+   voices.add(source);
+   source.onended=()=>{voices.delete(source);source.disconnect();gain.disconnect()};
+   source.start(Math.max(start,context.currentTime));
+  });
+ }
+ function update(){
+  if(!volume||document.hidden)return;
+  const level=.8*game.EngineLevel();
+  if(!motor){
+   if(level<=0)return;
+   // The engine is decoded before its gain node is initialized.
+   motor=context.createBufferSource();
+   motor.buffer=engineClip;
+   motor.loop=true;
+   motor.connect(volume);motor.start();
+  }
+  const t=context.currentTime;
+  volume.gain.setTargetAtTime(level,t,.028);
+  motor.playbackRate.setTargetAtTime(game.EnginePitch(),t,.055);
+  if(!level && volume.gain.value<.0002){
+   motor.stop();motor.disconnect();motor=null;
+  }
+ }
+ return {play,stop,update};
+}
+const mixer=createMixer(assets.sfx);
 const io={
  Read(key){try{return Number(localStorage.getItem("OrbitSalvage.v1."+key))||0}catch{return 0}},
- Store(key,x){try{localStorage.setItem("OrbitSalvage.v1."+key,x)}catch{}},
- Sound(key){const a=sounds[key];try{a.currentTime=0;a.play().catch(()=>{});}catch{}},
+ Store(key,x){if(key==="mute" && x)mixer.stop();try{localStorage.setItem("OrbitSalvage.v1."+key,x)}catch{}},
+ Sound:mixer.play,
  Draw(id,x,y,w,h,a,tint,opacity){
   let img=art[id];
   if(tint!=="FFFFFF" && (id==="white"||id==="key"||id==="panel"||id==="orbit"||id==="dot"||id==="halo"||id==="emblem"||id==="target"||id==="medal")){
@@ -63,7 +137,10 @@ function binding(){
   if((game.status.state===5||game.status.state===0)&&/^Digit[1-6]$/.test(key))game.Start(Number(key.at(-1))-1);
  });
  window.addEventListener("keyup",e=>down.delete(e.code));
- window.addEventListener("blur",()=>{down.clear();braking=false;drag=false;game.blur()});
+ function background(){down.clear();braking=false;drag=false;game.blur();mixer.stop()}
+ window.addEventListener("blur",background);
+ window.addEventListener("pagehide",background);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)background()});
  canvas.addEventListener("contextmenu",e=>e.preventDefault());
  canvas.addEventListener("pointermove",move);
  canvas.addEventListener("pointerdown",e=>{
@@ -86,16 +163,13 @@ function frame(now){
  if(s.state!==1)drag=false;
  if(drag){let dx=px-s.tug.x,dy=py-s.tug.y;a=(dx*4-s.tug.vx)/155;b=(dy*4-s.tug.vy)/155;if(Math.hypot(dx,dy)<15)brake=true}
  game.Advance(Math.min(.1,(now-previous)*.001),a,b,brake);previous=now;
- render();requestAnimationFrame(frame);
+ mixer.update();render();requestAnimationFrame(frame);
 }
 async function init(){
  const loading=[];
  for (const [id,src] of Object.entries(assets.art)){
   const img=art[id]=new Image();
   loading.push(new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("Failed to load "+id));img.src=src;}));
- }
- for (const [id,src] of Object.entries(assets.sfx)){
-  const a=sounds[id]=new Audio(src);a.volume=.66;
  }
  if (window.FontFace && document.fonts) assets.fonts.forEach((src,i)=>{let f=new FontFace(faces[i],"url("+src+")");document.fonts.add(f);loading.push(f.load().catch(()=>{faces[i]="sans-serif"}))});
  await Promise.all(loading);game=Flight(io);fit();binding();document.getElementById('wait').remove();requestAnimationFrame(frame);

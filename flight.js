@@ -17,6 +17,8 @@ class Body {
         let noticeTime = 0, pulse = 0, pulseX = 0, pulseY = 0, shake = 0;
         let notice = "", flashColor = "FFFFFF";
         let muted = false, underway = false;
+        let inRange = false;
+        let nextPing = 0, nextBrake = 0;
         let tug = new Body(0, 0), dock = new Body(0, 0), hook = null;
         let cargo = Array(4).fill(0), worlds = Array(4).fill(0), hazards = Array(5).fill(0);
         let best = Array(Count).fill(0), stars = Array(Count).fill(0);
@@ -46,6 +48,17 @@ class Body {
         function Limit(x, low, high) { return Math.max(low, Math.min(high, x)); }
         function Cue(id) { if (!muted) io.Sound(id); }
 
+        // The two players share throttle, braking and load response. The bridge smooths changes.
+        function EngineLevel()
+        {
+            if (muted || state!=Playing) return 0;
+            return .22*boost*(1-.78*brake);
+        }
+        function EnginePitch()
+        {
+            return .86+.37*Limit(Dist(tug.vx,tug.vy)/372,0,1)-(hook==null ? 0 : .09);
+        }
+
         function SetDock(x, y)
         {
             dock = new Body(x, y);
@@ -61,7 +74,8 @@ class Body {
             state = Playing;
             clock = delay = shield = noticeTime = shake = boost = brake = pulse = 0;
             hook = null;
-            underway = false;
+            underway = inRange = false;
+            nextPing = nextBrake = 0;
             paid = shots = total = planets = mines = rating = 0;
             lives = 3;
             par = times[sector];
@@ -100,11 +114,11 @@ class Body {
             if (cmd == "go") {
                 if (state == Home || state == Guide || state == Map) Start(sector);
                 else if (state == Won) {
-                    if (sector == Count-1) { state = Map; sector = 0; }
+                    if (sector == Count-1) { state = Map; sector = 0; Cue("click"); }
                     else Start(sector+1);
                 }
                 else if (state == Lost) Start(sector);
-                else if (state == Paused) state = Playing;
+                else if (state == Paused) { state = Playing; Cue("click"); }
                 else Toggle();
                 return;
             }
@@ -155,7 +169,7 @@ class Body {
             if (hook != null) {
                 hook.thrown=true;
                 hook.vx+=tug.vx*.30; hook.vy+=tug.vy*.30;
-                hook=null; Cue("drop"); Message("CARGO RELEASED",Gold,.8);
+                hook=null; nextPing=clock+.65; Cue("drop"); Message("CARGO RELEASED",Gold,.8);
             } else {
                 hook=Nearest();
                 if (hook==null) { Message("MOVE CLOSER TO A CRATE",Gold,1); Cue("miss"); return; }
@@ -168,7 +182,7 @@ class Body {
         function Hit()
         {
             if (shield>0 || state!=Playing) return;
-            lives--; shield=1.6; shake=.22; hook=null; Burst(tug.x,tug.y);
+            lives--; nextPing=clock+.55; shield=1.6; shake=.22; hook=null; Burst(tug.x,tug.y);
             Message("IMPACT   /   HULL DAMAGED",Red); Cue("hit");
             if (lives<=0) { state=Lost; Cue("fail"); }
         }
@@ -209,7 +223,7 @@ class Body {
             paid++;
             Burst(dock.x,dock.y);
             Message(freeShot ? "SLINGSHOT DELIVERY!" : "CARGO DELIVERED",Aqua);
-            Cue("dock");
+            Cue(freeShot ? "sling" : "dock");
             if (paid<total) return;
             state=Won;
             rating=1+(lives==3 ? 1 : 0)+(clock<=par ? 1 : 0);
@@ -228,7 +242,13 @@ class Body {
             if (!underway) return;
             clock+=dt;
             boost=Math.max(0,boost-dt*6); brake=Math.max(0,brake-dt*7);
-            if (stop) brake=1;
+            if (stop) {
+                if (brake==0 && clock>=nextBrake && Dist(tug.vx,tug.vy)>60) {
+                    Cue("brake");
+                    nextBrake=clock+.55;
+                }
+                brake=1;
+            }
             if (mag>.02) {
                 boost=Math.min(1,mag);
                 let target=Math.atan2(y,x);
@@ -241,7 +261,7 @@ class Body {
             if (hook!=null) {
                 let d=Math.max(.01,Gap(tug,hook)), nx=(hook.x-tug.x)/d, ny=(hook.y-tug.y)/d;
                 if (d>248 || !Clear(tug,hook)) {
-                    hook=null; Message("TETHER SNAPPED",Red); Cue("miss");
+                    hook=null; nextPing=clock+.65; Message("TETHER SNAPPED",Red); Cue("snap");
                 } else {
                     let vel=(hook.vx-tug.vx)*nx+(hook.vy-tug.vy)*ny;
                     let impulse=Limit(54*(d-66)+10*vel,-1700,2800)*dt;
@@ -261,6 +281,13 @@ class Body {
                 Move(b,dt,hook==b ? .98 : .25,536);
                 if (Gap(b,dock)<=Gate || (hook==b && Gap(tug,dock)<36 && Gap(b,dock)<113)) Bank(b);
             }
+            // Signal only on entering unobstructed range. Do not ping repeatedly at the edge.
+            let available= state==Playing && hook==null && Nearest()!=null;
+            if (available && !inRange && clock>=nextPing) {
+                Cue("ready");
+                nextPing=clock+1;
+            }
+            inRange=available;
         }
 
         function Advance(seconds, x, y, stop)
@@ -525,7 +552,7 @@ class Body {
             }
         }
     Init(ioBridge);
-return { Advance, Render, Action, Click, Start, Toggle, MovePointer(x,y){pointerX=x;pointerY=y}, 
+return { Advance, Render, Action, Click, Start, Toggle, EngineLevel, EnginePitch, MovePointer(x,y){pointerX=x;pointerY=y}, 
   get status(){return {state,sector,lives,paid,shots,total,tug,hook,clock,underway,hover,muted,stars,best,rating,focus,notice,shield}},
   blur(){if (state===Playing && underway) state=Paused}
 }}

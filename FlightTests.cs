@@ -10,7 +10,45 @@ class FlightTests : IBridge
     public Dictionary<string,int> records=new Dictionary<string,int>();
     public int Read(string k) {return records.ContainsKey(k) ? records[k] : 0;}
     public void Store(string k,int v) {records[k]=v;}
-    public void Sound(string s){}
+    readonly List<string> cues = new List<string>();
+    public void Sound(string s) { cues.Add(s); }
+    static void ExpectSounds(string ids)
+    {
+        string actual=string.Join(",",backend.cues.ToArray());
+        Check(actual==ids,"Expected "+ids+" but heard "+actual);
+        backend.cues.Clear();
+    }
+    static void AudioChecks()
+    {
+        f=new Flight();f.Init(backend);f.Start(0);
+        Check(f.EngineLevel()==0,"idle engine");
+        double idlePitch=f.EnginePitch();
+        f.Advance(.1,1,0,false);
+        Check(f.EngineLevel()>0 && f.EnginePitch()>idlePitch,"accelerating engine");
+        f.Advance(.1,0,0,true);f.Advance(.1,0,0,true);
+        ExpectSounds("launch,brake");
+        f.Toggle();
+        f.tug.x=820;f.tug.y=310;f.tug.vx=f.tug.vy=0;
+        f.Advance(.1,0,0,false);f.Advance(.1,0,0,false);
+        ExpectSounds("miss,ready");
+        double unloaded=f.EnginePitch();
+        f.Toggle();Check(f.EnginePitch()<unloaded,"towing pitch");f.Toggle();
+        f.Advance(.1,0,0,false);ExpectSounds("hook,drop");
+        f.Toggle();f.tug.x=300;f.Tick(0,0,false);
+        ExpectSounds("hook,snap");
+        f.Action("mute");f.Start(0);f.Advance(.1,1,0,false);f.Toggle();
+        Check(f.EngineLevel()==0,"muted engine");ExpectSounds("");
+        f.Action("mute");f.Action("back");
+        Check(f.EngineLevel()==0,"paused engine");ExpectSounds("click,click");
+        f.Action("go");f.Bank(f.cargo[0]);
+        Check(f.EngineLevel()==0,"won engine");ExpectSounds("click,dock,win");
+        f.Start(0);f.cargo[0].thrown=true;f.Bank(f.cargo[0]);
+        ExpectSounds("launch,sling,win");
+        f.Start(0);f.lives=1;f.Hit();
+        ExpectSounds("launch,hit,fail");
+        backend.records.Clear();
+        Console.WriteLine("Audio checks passed.");
+    }
     public void Draw(string s,double x,double y,double w,double h,double a,string t,double opacity){
         Check(!double.IsNaN(x+y+w+h+a+opacity) && w>0 && h>0 && opacity<=1, "finite draw");
     }
@@ -51,6 +89,7 @@ class FlightTests : IBridge
     }
     static void Main()
     {
+        AudioChecks();
         f=new Flight();f.Init(backend);f.Render();
         f.Action("map");f.Render();f.Action("guide");f.Render();f.Action("go");
         f.Toggle(); Check(f.hook==null,"out of range");f.Advance(.1,1,0,false);

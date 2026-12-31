@@ -22,6 +22,12 @@ Choose **Launch mission**. Hold the left mouse button over the gold crate. When 
 
 On a phone, turn the screen sideways, hold to steer and tap **Tether** or **Release**. To play without a connection, extract the offline ZIP and open the HTML file in a browser.
 
+## Sound effects
+
+The engine rises in pitch as you accelerate and drops under a towing load. Listen for a short ping when a crate enters tether range. A metal latch confirms the connection. A quick hiss means you released it, and a sharp twang means the line snapped. A slingshot delivery has a different confirmation from a regular drop-off.
+
+Press **M** or use the sound button to mute or restore effects. The game saves that setting on this device. In a browser, press a key, click or tap the game to enable playback.
+
 ## Six sectors
 
 The first mission introduces towing. Later sectors add competing gravity wells, moving patrol mines and multiple crates. Hard impacts break the link and cost one hull point. Each sector awards up to three stars for delivering all cargo, finishing within the target time and taking no damage. Records stay on the device.
@@ -50,9 +56,9 @@ From the repository root, run the following command and visit <http://127.0.0.1:
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-After editing the shared C# rules, run `python3 sync_web.py` to refresh the browser logic. This [small translator](sync_web.py) handles the syntax used by this project. Review its output when adding new language features. The offline download is a separate snapshot.
+After editing the shared C# rules, run `python3 sync_web.py` to refresh the browser logic. This [small translator](sync_web.py) handles the syntax used by this project. Review its output when adding new language features. Run `python3 build_offline.py` after web or asset changes to rebuild the standalone game ZIP. Both scripts use the Python standard library.
 
-Run the standalone [flight checks](FlightTests.cs) with Mono. They test tether range and obstruction, damage protection, restart, pause, scoring, persistence and a complete route through each sector.
+Run the standalone [flight checks](FlightTests.cs) with Mono. They test sound cues, engine response, muting, tether range and obstruction, damage protection, restart, pause, scoring, persistence and a complete route through each sector.
 
 ```sh
 mcs -out:FlightTests.exe Assets/Flight.cs Assets/Display.cs FlightTests.cs
@@ -61,4 +67,4 @@ mono FlightTests.exe
 
 ## Credits
 
-Created by Mohan Sai Koppisetti with AI assistance. The title artwork was generated for Orbit Salvage. Gameplay sprites and sound effects were created procedurally. [Space Grotesk](Assets/Resources/space-grotesk-OFL.txt), [DM Mono](Assets/Resources/dm-mono-OFL.txt) and [Montserrat](Assets/Resources/montserrat-OFL.txt) are included under their SIL Open Font Licenses.
+Created by Mohan Sai Koppisetti with AI assistance. The title artwork was generated for Orbit Salvage. The gameplay sprites were created procedurally. The sound effects were edited and layered from original AI-generated recordings. [Space Grotesk](Assets/Resources/space-grotesk-OFL.txt), [DM Mono](Assets/Resources/dm-mono-OFL.txt) and [Montserrat](Assets/Resources/montserrat-OFL.txt) are included under their SIL Open Font Licenses.
