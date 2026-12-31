@@ -107,10 +107,106 @@ class FlightTests : IBridge
         Console.WriteLine("Sector {0}: {1}/{2}, hull {3}, time {4}, stars {5}",i+1,f.paid,f.total,f.lives,f.TimeText(f.clock),f.rating);
         Check(f.state==Flight.Won && f.paid==f.total && f.best[i]>0, "sector cannot be cleared");
     }
+    static void RimChecks()
+    {
+        backend.records["time5"]=3815;
+        backend.records["stars5"]=2;
+        f=new Flight();f.Init(backend);
+        f.Action("outer");f.Render();f.Action("go");
+        Check(f.sector==6 && f.best[5]==3815 && f.stars[5]==2,"old records and new chapter");
+        Body crate=f.cargo[0];
+        crate.free=true;
+        crate.x=f.dock.x;crate.y=f.dock.y;
+        f.CheckDelivery(crate);
+        Check(!crate.banked && f.paid==0,"scanner required");
+        crate.x=f.scanner.x;crate.y=f.scanner.y;
+        f.CheckDelivery(crate);
+        Check(crate.scanned && !f.cargo[1].scanned,"individual scans");
+        crate.x=f.dock.x;crate.y=f.dock.y;
+        f.CheckDelivery(crate);
+        Check(f.paid==1 && crate.banked,"scan survives transit");
+        f.Action("restart");
+        Check(f.paid==0 && !f.cargo[0].scanned,"fresh manifest");
+        f.Start(7);double y=f.dock.y;
+        f.Advance(.1,0,0,false);Check(f.dock.y==y,"clock waits for input");
+        f.Advance(.1,1,0,false);Check(f.dock.y>y,"dock follows its rail");
+        y=f.dock.y;
+        f.Action("back");f.Advance(.1,1,0,false);Check(f.dock.y==y,"rail paused");
+        f.Start(8);
+        Body a=new Body(f.windX,340),b=new Body(f.windX,340);
+        f.Move(a,Flight.Step,1,372);
+        f.wind=0;f.Move(b,Flight.Step,1,372);
+        Check(a.vy>b.vy+2,"solar wind bends path");
+        f.Start(11);
+        Check(f.total==4 && f.DockOpen() && f.WindowLeft()==2.5,"final challenge");
+        f.clock=f.openFor;
+        crate=f.cargo[1];crate.free=true;crate.scanned=true;
+        crate.x=f.dock.x;crate.y=f.dock.y;
+        f.CheckDelivery(crate);f.Render();
+        Check(!f.DockOpen() && !crate.banked && f.paid==0,"closed dock");
+        f.clock=f.openFor+f.closedFor;
+        f.CheckDelivery(crate);
+        Check(f.paid==1 && f.DockOpen(),"dock reopens");
+        f.Start(0);
+        Check(f.scanner==null && f.wind==0 && f.travel==0 && f.closedFor==0 && f.mapFirst==0,"reset hazards");
+        backend.records.Clear();
+        Console.WriteLine("Outer Rim rules passed.");
+    }
+
+    // Waypoints use the same steering and auto-brake as pointer input.
+    // Negative commands track dynamic targets or hold position for a patrol to pass.
+    const int Link=-1, Scan=-2, Dock=-3, Hold=-4;
+    static void FlyRim(int sector)
+    {
+        int[][] routes={
+            new int[]{Link,2, Scan,0, Hold,116, Dock,0,
+                      625,383, 960,375, 1027,434, Link,0, 953,365, Scan,0, Hold,18, Dock,0,
+                      596,370, Link,1, Hold,22, Hold,115, 652,436, Scan,0, Dock,0},
+            new int[]{833,439, Link,2, 733,427, Hold,149, Hold,160, Dock,0,
+                      852,486, 499,547, Link,1, 227,591, 500,559, 767,595, Dock,0,
+                      928,135, 683,127, Link,0, 675,129, 933,131, Dock,0},
+            new int[]{465,184, 738,226, Link,2, 545,322, 424,210, Dock,0,
+                      479,211, 711,173, 785,124, Link,0, Hold,141, 794,124, 520,168, 352,222, Hold,89, Dock,0,
+                      247,567, 555,574, Link,1, 502,578, 236,558, Dock,0},
+            new int[]{928,474, 649,260, Link,2, Scan,0, Dock,0,
+                      638,502, 390,532, Link,1, 490,534, Hold,162, Scan,0, Dock,0,
+                      698,392, Hold,80, 522,140, Link,0, 559,142, Scan,0, Dock,0},
+            new int[]{531,191, 677,413, Link,2, Scan,0, Hold,79, Hold,156, Dock,0,
+                      486,340, 767,148, 863,137, Link,0, 862,146, Scan,0, Dock,0,
+                      Hold,165, 488,353, 711,507, Link,1, 793,563, Scan,0, Dock,0},
+            new int[]{836,352, Hold,80, Hold,53, Link,3, Scan,0, 885,350, Dock,0,
+                      850,354, 675,348, Link,2, Scan,0, 896,354, Dock,0,
+                      1126,391, 835,349, 548,165, 403,126, 310,128, Link,0, 166,356, 363,366, Scan,0, 896,352, Dock,0,
+                      865,353, 650,347, 454,543, Link,1, 482,531, Scan,0, 885,350, 975,200, Dock,0}
+        };
+        f.Start(sector);
+        int[] route=routes[sector-Flight.PageSize];
+        for (int j=0;j<route.Length && f.state==Flight.Playing;j+=2) {
+            int x=route[j],y=route[j+1],before=f.paid;
+            Body target=x==Link ? f.cargo[y] : x==Scan ? f.scanner : x==Dock ? f.dock :
+                x==Hold ? new Body(f.tug.x,f.tug.y) : new Body(x,y);
+            for (int tick=0;tick<1440 && f.state==Flight.Playing;tick++) {
+                if (x==Link && f.Nearest()==target) { f.Toggle();break; }
+                if (x==Scan && f.hook!=null && f.hook.scanned) break;
+                if (x==Dock && f.paid>before) break;
+                if (x==Hold && tick>=y) break;
+                double dx=target.x-f.tug.x,dy=target.y-f.tug.y,d=f.Dist(dx,dy);
+                if (x>=0 && d<30) break;
+                f.Tick((4*dx-f.tug.vx)/155,(4*dy-f.tug.vy)/155,d<15);
+                if (tick%24==0) f.Render();
+                Check(f.lives==3 && tick<1439,"Sector "+(sector+1)+" blocked at waypoint "+j/2);
+            }
+        }
+        f.Render();
+        Console.WriteLine("Sector {0}: {1}/{2}, hull {3}, time {4}, stars {5}",sector+1,f.paid,f.total,f.lives,f.TimeText(f.clock),f.rating);
+        Check(f.state==Flight.Won && f.rating==3 && f.best[sector]>0,"three-star route");
+    }
+
     static void Main()
     {
         MixerChecks();
         AudioChecks();
+        RimChecks();
         f=new Flight();f.Init(backend);f.Render();
         f.Action("map");f.Render();f.Action("guide");f.Render();f.Action("go");
         f.Toggle(); Check(f.hook==null,"out of range");f.Advance(.1,1,0,false);
@@ -127,9 +223,16 @@ class FlightTests : IBridge
         Check(f.shots==1 && f.state==Flight.Won,"free delivery");backend.records.Clear();
         f=new Flight();f.Init(backend);
         int errors=0;
-        for(int i=0;i<Flight.Count;i++) {try {Fly(i);} catch(Exception e){Console.WriteLine(e.Message);errors++;}}
+        for(int i=0;i<Flight.Count;i++) {try {
+            if (i<Flight.PageSize) Fly(i); else FlyRim(i);
+            if (i==Flight.PageSize-1) {
+                f.Action("go");Check(f.sector==6 && f.state==Flight.Playing,"chapter transition");
+            }
+        } catch(Exception e){Console.WriteLine(e.Message);errors++;}}
         Check(errors==0,"route failure");
-        f.Action("mute");f=new Flight();f.Init(backend); Check(f.muted && f.best[5]!=0,"save");
+        f.Action("go");
+        Check(f.state==Flight.Map && f.mapFirst==6,"return to outer map");
+        f.Action("mute");f=new Flight();f.Init(backend); Check(f.muted && f.best[5]!=0 && f.stars[11]==3,"save");
         Console.WriteLine("All flight checks passed.");
     }
 }

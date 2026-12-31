@@ -5,11 +5,11 @@
 <title>Orbit Salvage</title>
 <link rel="canonical" href="https://mohansai25-prime.github.io/OrbitSalvage/">
 <meta property="og:title" content="Orbit Salvage">
-<meta property="og:description" content="Catch a crate, swing past the planets and deliver it to the cyan dock. Six orbital challenges in your browser.">
+<meta property="og:description" content="Catch a crate, swing past the planets and deliver it to the cyan dock. Twelve orbital challenges in your browser.">
 <meta property="og:image" content="https://mohansai25-prime.github.io/OrbitSalvage/menu.webp">
 <meta property="og:url" content="https://mohansai25-prime.github.io/OrbitSalvage/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Guide a salvage tug through six gravity puzzles. Catch cargo with your magnetic tether and sling it back to the dock.">
+<meta name="description" content="Guide a salvage tug through twelve gravity puzzles. Catch cargo with your magnetic tether and sling it back to the dock.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#040d23">
 <link rel="icon" type="image/png" href="Assets/Resources/crate.png">
@@ -42,13 +42,18 @@ a:hover,button:hover{background:#1a3653;border-color:#63f5ec}a:focus-visible,but
  nav svg{width:.92rem;height:.92rem}
 }
 @media(pointer:coarse),(max-width:650px){
- body[data-screen="1"] #flightControls{display:flex;justify-content:center;align-items:center;gap:.55rem;position:absolute;left:0;bottom:0;height:12.5%;width:100%;background:#040d23;border-top:1px solid #264160}
+ /* Keep the in-flight objective visible above the touch buttons. */
+ body[data-screen="1"] #flightControls{display:flex;justify-content:center;align-items:center;gap:.55rem;position:absolute;left:0;top:100%;height:12.5%;width:100%;background:#040d23;border-top:1px solid #264160}
  #flightControls button{min-width:23%;min-height:2.1rem;padding:.38rem .55rem}
+ @media (orientation:landscape){
+  body[data-screen="1"] main{width:min(100vw,calc((100dvh - 48px)*1.7777778));margin-bottom:48px}
+  body[data-screen="1"] #flightControls{height:48px}
+ }
  #magnet{color:#081229;background:#ffbe37}
  #brake:active{color:#031225;background:#62f5eb}
 }
 @media(max-width:650px) and (orientation:portrait){
- body[data-screen="1"] #flightControls{position:relative;min-height:4rem;margin-top:-5vw}
+ body[data-screen="1"] #flightControls{position:relative;top:auto;min-height:4rem;margin-top:0}
  #flightControls button{min-height:2.7rem}
 }
 #openMix{position:absolute;left:-5000px}
@@ -95,7 +100,7 @@ a:hover,button:hover{background:#1a3653;border-color:#63f5ec}a:focus-visible,but
 </head>
 <body data-screen="0">
 <main aria-label="Orbit Salvage">
-<canvas tabindex="0" width="1280" height="720" aria-label="Orbit Salvage. Press Enter to launch. Arrows or WASD to steer, Space to tow or release, Shift to brake, P to pause, R to restart, V for audio mix, M to mute all."></canvas>
+<canvas tabindex="0" width="1280" height="720" aria-label="Orbit Salvage. Press Enter to launch or Right Arrow for the Outer Rim map. Press 1 to 6 to choose a card. Arrows or WASD to steer, Space to tow or release, Shift to brake, P to pause, R to restart, V for audio mix, M to mute all."></canvas>
 <section id="wait" role="status"><strong>ORBIT SALVAGE</strong><p>Loading flight systems…</p><noscript>Enable JavaScript to play in your browser.</noscript></section>
 <nav aria-label="Game downloads">
 <a href="https://github.com/Mohansai25-Prime/OrbitSalvage/archive/refs/heads/main.zip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Download Unity project</a>
@@ -131,6 +136,6 @@ a:hover,button:hover{background:#1a3653;border-color:#63f5ec}a:focus-visible,but
 </dialog>
 
 <p id="phone">Turn your phone sideways for a larger view. Hold to steer and tap Tether near a crate.</p>
-<script src="./flight.js?v=3"></script><script src="./player.js?v=3"></script>
+<script src="./flight.js?v=4"></script><script src="./player.js?v=4"></script>
 </body>
 </html>

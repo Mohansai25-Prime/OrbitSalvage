@@ -140,7 +140,7 @@ function fit(){
 let screenId=-1;
 function render(){
  const st=game.status;
- if(screenId!==st.state){screenId=st.state;document.body.dataset.screen=String(screenId);if(screenId!==1)braking=false;}
+ if(screenId!==st.state){screenId=st.state;document.body.dataset.screen=String(screenId);fit();if(screenId!==1)braking=false;}
  const link=st.hook?'Release':'Tether';
  if(document.getElementById('magnet').textContent!==link)document.getElementById('magnet').textContent=link;
  labels.length=0;game.Render();
@@ -234,7 +234,10 @@ function binding(){
   if(e.repeat)return;
   let cmd={KeyR:"restart",KeyP:"back",Escape:"back",Space:"go",Enter:"go",NumpadEnter:"go"}[key];
   if(cmd)game.Action(cmd);
-  if((game.status.state===5||game.status.state===0)&&/^Digit[1-6]$/.test(key))game.Start(Number(key.at(-1))-1);
+  if(game.status.state===5||game.status.state===0){
+   if(key==="ArrowLeft"||key==="ArrowRight")game.Action(key==="ArrowRight"?"outer":"core");
+   if(/^Digit[1-6]$/.test(key))game.Start((game.status.state===5?game.status.mapFirst:0)+Number(key.at(-1))-1);
+  }
  });
  window.addEventListener("keyup",e=>down.delete(e.code));
  function background(){down.clear();braking=false;drag=false;if(panel.open)game.SaveVolumes();game.blur();mixer.background()}

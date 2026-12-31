@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parent / 'Assets'
 out='''function Flight(ioBridge){
 class Body {
   constructor(x,y,radius=17,skin=0) {
-    Object.assign(this,{x,y,radius,skin,vx:0,vy:0,free:false,banked:false,thrown:false});
+    Object.assign(this,{x,y,radius,skin,vx:0,vy:0,free:false,banked:false,thrown:false,scanned:false});
   }
 }
 '''
@@ -24,7 +24,7 @@ for cs in ('Flight','Display'):
  out+=s
 out+='''Init(ioBridge);
 return { Advance, Render, Action, Click, Start, Toggle, EngineLevel, EnginePitch, MusicGain, EffectsGain, SetVolume, SaveVolumes, Cue, MovePointer(x,y){pointerX=x;pointerY=y}, 
-  get status(){return {state,sector,lives,paid,shots,total,tug,hook,clock,underway,hover,muted,musicLevel,sfxLevel,audioOpen,stars,best,rating,focus,notice,shield}},
+  get status(){return {state,sector,mapFirst,lives,paid,shots,total,tug,hook,clock,underway,hover,muted,musicLevel,sfxLevel,audioOpen,stars,best,rating,focus,notice,shield}},
   blur(){if (state===Playing && underway) state=Paused}
 }}
 '''

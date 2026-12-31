@@ -1,6 +1,6 @@
 # Orbit Salvage
 
-Pilot a salvage tug through six sectors. Tow gold crates to the cyan dock or release them mid-swing and let gravity finish the delivery.
+Pilot a salvage tug through twelve sectors. Tow gold crates to the cyan dock or release them mid-swing and let gravity finish the delivery.
 
 **[Play in your browser](https://mohansai25-prime.github.io/OrbitSalvage/)** · [Download the Unity project](https://github.com/Mohansai25-Prime/OrbitSalvage/archive/refs/heads/main.zip) · [Play offline](https://mohansai25-prime.github.io/OrbitSalvage/OrbitSalvage-Offline.zip)
 
@@ -19,13 +19,15 @@ Choose **Launch mission**. Hold the left mouse button over the gold crate. When 
 | Retry the sector | R |
 | Audio mix | V or the Audio button |
 | Mute or restore both channels | M |
-| Pick a sector from the title or map | 1–6 |
+| Choose Core or Outer Rim on the title screen or map | Left or right arrow |
+| Launch a card from the current map page | 1–6, in reading order |
+| Launch a Core sector directly from the title screen | 1–6 |
 
 On a phone, turn the screen sideways, hold to steer and tap **Tether** or **Release**. To play without a connection, extract the offline ZIP and open the HTML file in a browser.
 
 ## Music and sound effects
 
-**Ion Drift** is an original 96-second synthwave loop. A bass pulse and shimmering arpeggios carry through all six sectors. In the browser, press a key, click or tap inside the game to start audio.
+**Ion Drift** is an original 96-second synthwave loop. A bass pulse and shimmering arpeggios carry through all twelve sectors. In the browser, press a key, click or tap inside the game to start audio.
 
 Open **Audio mix** from the title screen, choose **Audio** during flight or press **V**. The flight clock stops while you adjust the sliders. Set **Music** and **SFX** independently, use **Test SFX** to hear the tractor beam, then select **Done**. The game remembers each level on this device, including zero. **M** mutes both channels without changing the mix.
 
@@ -34,11 +36,24 @@ The engine rises in pitch as you accelerate and drops under a towing load. Liste
 
 A short triple alert warns when a patrol mine comes close. Watch the red markers and steer clear.
 
-## Six sectors
+## Twelve sectors
 
-The first mission introduces towing. Later sectors add competing gravity wells, moving patrol mines and multiple crates. Hard impacts break the link and cost one hull point. Each sector awards up to three stars for delivering all cargo, finishing within the target time and taking no damage. Records stay on the device.
+**Core (01–06)** starts with a single crate and builds up to a run between three gravity wells. Fast impacts and patrol mines break the tether and cost one hull point. Each sector awards one star for delivery, one for finishing at or under par and one for keeping all three hull points. Going over par never ends a run.
 
-[![Last orbit with three planets, moving mines, three crates and a cyan docking station](flight.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
+[![Last orbit, the sixth sector, with three planets and moving patrol mines](flight.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
+
+**Outer Rim (07–12)** starts after sector 6. You can also select **Outer Rim** on the title screen to play any of the new missions immediately. Best times and stars stay on this device, including records from the original six sectors.
+
+| Sector | Flight plan | Par |
+| --- | --- | ---: |
+| 07 · Relay run | Tow or throw each crate through the violet scanner. A cyan check stays with the scanned crate even if the cable snaps. | 52s |
+| 08 · Drift port | Watch the arrow inside the dock. Lead it along the dotted rail to intercept it. | 51s |
+| 09 · Ion tide | Enter the blue lane high. The downdraft pushes the tug and loose cargo toward the lower edge. | 50s |
+| 10 · Pulse lock | Scan the cargo, then meet the dock during a 3.6-second opening. The outer ticks count down to the next change. | 54s |
+| 11 · Crossfire | Enter the current low to counter the updraft. Avoid the patrols on both sides of the scanner and aim for a 3.1-second opening. | 55s |
+| 12 · Event horizon | Recover four crates between three planets and four patrols. The strongest current and fastest dock leave a 2.5-second opening. | 69s |
+
+[![Event horizon with a solar current, violet cargo scanner and timed moving dock](outer-rim.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
 
 ## Open in Unity
 
@@ -64,7 +79,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 After editing the shared C# rules, run `python3 sync_web.py` to refresh the browser logic. This [small translator](sync_web.py) handles the syntax used by this project. Review its output when adding new language features. Run `python3 build_offline.py` after web or asset changes to rebuild the standalone game ZIP. Both scripts use the Python standard library.
 
-Run the standalone [flight checks](FlightTests.cs) with Mono. They test sound cues, engine response, muting, tether range and obstruction, damage protection, restart, pause, scoring, persistence and a complete route through each sector.
+Run the standalone [flight checks](FlightTests.cs) with Mono. They test sound cues, engine response, muting, tether range and obstruction, damage protection, restart, pause, scoring, persistence, scanner rules, wind and timed docks. The tests fly a complete route through every sector and require three stars on each Outer Rim route.
 
 ```sh
 mcs -out:FlightTests.exe Assets/Flight.cs Assets/Display.cs FlightTests.cs
