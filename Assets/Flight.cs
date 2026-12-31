@@ -39,6 +39,8 @@ namespace OrbitSalvage
         public double noticeTime = 0, pulse = 0, pulseX = 0, pulseY = 0, shake = 0;
         public string notice = "", flashColor = "FFFFFF";
         public bool muted = false, underway = false;
+        public bool inRange = false;
+        public double nextPing = 0, nextBrake = 0;
         public Body tug = new Body(0, 0), dock = new Body(0, 0), hook = null;
         public Body[] cargo = new Body[4], worlds = new Body[4], hazards = new Body[5];
         public int[] best = new int[Count], stars = new int[Count];
@@ -68,6 +70,17 @@ namespace OrbitSalvage
         public double Limit(double x, double low, double high) { return Math.Max(low, Math.Min(high, x)); }
         public void Cue(string id) { if (!muted) io.Sound(id); }
 
+        // The two players share throttle, braking and load response. The bridge smooths changes.
+        public double EngineLevel()
+        {
+            if (muted || state!=Playing) return 0;
+            return .22*boost*(1-.78*brake);
+        }
+        public double EnginePitch()
+        {
+            return .86+.37*Limit(Dist(tug.vx,tug.vy)/372,0,1)-(hook==null ? 0 : .09);
+        }
+
         public void SetDock(double x, double y)
         {
             dock = new Body(x, y);
@@ -83,7 +96,8 @@ namespace OrbitSalvage
             state = Playing;
             clock = delay = shield = noticeTime = shake = boost = brake = pulse = 0;
             hook = null;
-            underway = false;
+            underway = inRange = false;
+            nextPing = nextBrake = 0;
             paid = shots = total = planets = mines = rating = 0;
             lives = 3;
             par = times[sector];
@@ -122,11 +136,11 @@ namespace OrbitSalvage
             if (cmd == "go") {
                 if (state == Home || state == Guide || state == Map) Start(sector);
                 else if (state == Won) {
-                    if (sector == Count-1) { state = Map; sector = 0; }
+                    if (sector == Count-1) { state = Map; sector = 0; Cue("click"); }
                     else Start(sector+1);
                 }
                 else if (state == Lost) Start(sector);
-                else if (state == Paused) state = Playing;
+                else if (state == Paused) { state = Playing; Cue("click"); }
                 else Toggle();
                 return;
             }
@@ -177,7 +191,7 @@ namespace OrbitSalvage
             if (hook != null) {
                 hook.thrown=true;
                 hook.vx+=tug.vx*.30; hook.vy+=tug.vy*.30;
-                hook=null; Cue("drop"); Message("CARGO RELEASED",Gold,.8);
+                hook=null; nextPing=clock+.65; Cue("drop"); Message("CARGO RELEASED",Gold,.8);
             } else {
                 hook=Nearest();
                 if (hook==null) { Message("MOVE CLOSER TO A CRATE",Gold,1); Cue("miss"); return; }
@@ -190,7 +204,7 @@ namespace OrbitSalvage
         public void Hit()
         {
             if (shield>0 || state!=Playing) return;
-            lives--; shield=1.6; shake=.22; hook=null; Burst(tug.x,tug.y);
+            lives--; nextPing=clock+.55; shield=1.6; shake=.22; hook=null; Burst(tug.x,tug.y);
             Message("IMPACT   /   HULL DAMAGED",Red); Cue("hit");
             if (lives<=0) { state=Lost; Cue("fail"); }
         }
@@ -231,7 +245,7 @@ namespace OrbitSalvage
             paid++;
             Burst(dock.x,dock.y);
             Message(freeShot ? "SLINGSHOT DELIVERY!" : "CARGO DELIVERED",Aqua);
-            Cue("dock");
+            Cue(freeShot ? "sling" : "dock");
             if (paid<total) return;
             state=Won;
             rating=1+(lives==3 ? 1 : 0)+(clock<=par ? 1 : 0);
@@ -250,7 +264,13 @@ namespace OrbitSalvage
             if (!underway) return;
             clock+=dt;
             boost=Math.Max(0,boost-dt*6); brake=Math.Max(0,brake-dt*7);
-            if (stop) brake=1;
+            if (stop) {
+                if (brake==0 && clock>=nextBrake && Dist(tug.vx,tug.vy)>60) {
+                    Cue("brake");
+                    nextBrake=clock+.55;
+                }
+                brake=1;
+            }
             if (mag>.02) {
                 boost=Math.Min(1,mag);
                 double target=Math.Atan2(y,x);
@@ -263,7 +283,7 @@ namespace OrbitSalvage
             if (hook!=null) {
                 double d=Math.Max(.01,Gap(tug,hook)), nx=(hook.x-tug.x)/d, ny=(hook.y-tug.y)/d;
                 if (d>248 || !Clear(tug,hook)) {
-                    hook=null; Message("TETHER SNAPPED",Red); Cue("miss");
+                    hook=null; nextPing=clock+.65; Message("TETHER SNAPPED",Red); Cue("snap");
                 } else {
                     double vel=(hook.vx-tug.vx)*nx+(hook.vy-tug.vy)*ny;
                     double impulse=Limit(54*(d-66)+10*vel,-1700,2800)*dt;
@@ -283,6 +303,13 @@ namespace OrbitSalvage
                 Move(b,dt,hook==b ? .98 : .25,536);
                 if (Gap(b,dock)<=Gate || (hook==b && Gap(tug,dock)<36 && Gap(b,dock)<113)) Bank(b);
             }
+            // Signal only on entering unobstructed range. Do not ping repeatedly at the edge.
+            bool available = state==Playing && hook==null && Nearest()!=null;
+            if (available && !inRange && clock>=nextPing) {
+                Cue("ready");
+                nextPing=clock+1;
+            }
+            inRange=available;
         }
 
         public void Advance(double seconds, double x, double y, bool stop)

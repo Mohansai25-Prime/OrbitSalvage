@@ -20,7 +20,8 @@ namespace OrbitSalvage
         readonly Font[] fonts = new Font[3];
         int used;
         Camera sceneCamera;
-        AudioSource speaker;
+        AudioSource speaker, motor, result;
+        bool focused = true;
         GUIStyle style;
         float scale, left, top;
         bool steering;
@@ -44,10 +45,10 @@ namespace OrbitSalvage
             sceneCamera.clearFlags = CameraClearFlags.SolidColor;
             sceneCamera.backgroundColor = new Color32(3,8,21,255);
             cameraObject.AddComponent<AudioListener>();
-            speaker = gameObject.AddComponent<AudioSource>();
-            speaker.playOnAwake = false;
-            speaker.spatialBlend = 0;
-            speaker.volume = .66f;
+            speaker = Channel(.8f);
+            result = Channel(.8f);
+            motor = Channel(0);
+            motor.loop = true;
             fonts[0] = Resources.Load<Font>("SpaceGrotesk_700Bold");
             fonts[1] = Resources.Load<Font>("DMMono_400Regular");
             fonts[2] = Resources.Load<Font>("Montserrat_700Bold_Italic");
@@ -57,6 +58,8 @@ namespace OrbitSalvage
                 sprites[image.name] = s;
             }
             foreach (var sound in Resources.LoadAll<AudioClip>("")) clips[sound.name]=sound;
+            AudioClip engine;
+            if (clips.TryGetValue("engine",out engine)) motor.clip = engine;
             game.Init(this);
             game.sector = Mathf.Clamp(startingSector,1,6)-1;
             if (skipTitle) game.Start(game.sector);
@@ -107,12 +110,18 @@ namespace OrbitSalvage
                 if (game.Dist(dx,dy)<15) stop=true;
             }
             game.Advance(Time.unscaledDeltaTime,x,y,stop);
+            MixAudio();
             Paint();
         }
 
         void OnApplicationFocus(bool active)
         {
-            if (!active && game.state==Flight.Playing && game.underway) { steering=false; game.state=Flight.Paused; }
+            focused=active;
+            if (!active) {
+                steering=false;
+                if (game.state==Flight.Playing && game.underway) game.state=Flight.Paused;
+                StopAudio();
+            }
         }
 
         void Paint()
@@ -185,14 +194,52 @@ namespace OrbitSalvage
             GUI.color=previous;
         }
 
+        AudioSource Channel(float gain)
+        {
+            var source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0;
+            source.volume = gain;
+            return source;
+        }
+
+        void StopAudio()
+        {
+            if (speaker==null) return;
+            speaker.Stop();
+            result.Stop();
+            motor.Stop();
+            motor.volume=0;
+        }
+
+        void OnDisable() { StopAudio(); }
+
+        void MixAudio()
+        {
+            if (!focused || game.muted || motor.clip==null) return;
+            float target = .8f*(float)game.EngineLevel();
+            if (target>0 && !motor.isPlaying) motor.Play();
+            motor.volume = Mathf.MoveTowards(motor.volume,target,Time.unscaledDeltaTime*2.8f);
+            motor.pitch = Mathf.MoveTowards(motor.pitch,(float)game.EnginePitch(),Time.unscaledDeltaTime*3);
+            if (target==0 && motor.volume==0 && motor.isPlaying) motor.Stop();
+        }
+
         public void Sound(string id)
         {
             AudioClip clip;
-            if (clips.TryGetValue(id,out clip)) speaker.PlayOneShot(clip);
+            if (!focused || !clips.TryGetValue(id,out clip)) return;
+            if (id=="launch" || game.state==Flight.Paused || game.state==Flight.Home || game.state==Flight.Map)
+                StopAudio();
+            // Let the impact or delivery transient come through before the result.
+            if (id=="win" || id=="fail") {
+                result.clip=clip;
+                result.PlayDelayed(id=="win" ? .26f : .19f);
+            } else speaker.PlayOneShot(clip);
         }
         public int Read(string key) { return PlayerPrefs.GetInt("OrbitSalvage.v1."+key,0); }
         public void Store(string key,int value)
         {
+            if (key=="mute" && value==1) StopAudio();
             PlayerPrefs.SetInt("OrbitSalvage.v1."+key,value);
             PlayerPrefs.Save();
         }
