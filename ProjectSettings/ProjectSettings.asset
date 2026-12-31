@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 28
+  productGUID: d2bad7807fd95befbc2314c67c067b6f
+  companyName: Mohan Sai Koppisetti
+  productName: Orbit Salvage
+  defaultScreenWidth: 1280
+  defaultScreenHeight: 720
+  defaultScreenWidthWeb: 1280
+  defaultScreenHeightWeb: 720
+  m_ActiveColorSpace: 0
+  resizableWindow: 1
+  fullScreenMode: 3
+  defaultIsNativeResolution: 0
+  usePlayerLog: 1
+  useMacAppStoreValidation: 0
+  runInBackground: 0
+  bundleVersion: 1.0
+  activeInputHandler: 0
+  applicationIdentifier:
+    Standalone: com.mohansaikoppisetti.orbitsalvage
+  cloudProjectId:
+  organizationId:
+  projectName:
