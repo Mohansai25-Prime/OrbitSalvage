@@ -17,7 +17,9 @@ class Body {
         let noticeTime = 0, pulse = 0, pulseX = 0, pulseY = 0, shake = 0;
         let notice = "", flashColor = "FFFFFF";
         let muted = false, underway = false;
-        let inRange = false;
+        let inRange = false, audioOpen = false, nearMine = false;
+        let musicLevel = 42, sfxLevel = 80;
+        let nextWarning = 0;
         let nextPing = 0, nextBrake = 0;
         let tug = new Body(0, 0), dock = new Body(0, 0), hook = null;
         let cargo = Array(4).fill(0), worlds = Array(4).fill(0), hazards = Array(5).fill(0);
@@ -37,6 +39,11 @@ class Body {
         {
             io = bridge;
             muted = io.Read("mute") == 1;
+            // Store 1..101 so zero (no saved value) differs from a silent channel.
+            let music= io.Read("musicVolume");
+            let effects= io.Read("sfxVolume");
+            if (music>0) musicLevel=Math.min(100,music-1);
+            if (effects>0) sfxLevel=Math.min(100,effects-1);
             for (let i= 0; i < Count; i++) {
                 best[i] = io.Read("time" + i);
                 stars[i] = io.Read("stars" + i);
@@ -46,17 +53,36 @@ class Body {
         function Dist(x, y) { return Math.sqrt(x*x + y*y); }
         function Gap(a, b) { return Dist(a.x-b.x, a.y-b.y); }
         function Limit(x, low, high) { return Math.max(low, Math.min(high, x)); }
-        function Cue(id) { if (!muted) io.Sound(id); }
+        function Cue(id) { if (!muted && sfxLevel>0) io.Sound(id); }
+
+        function SetVolume(channel, value)
+        {
+            let level= Math.max(0,Math.min(100,value));
+            if (channel=="music") musicLevel=level;
+            else if (channel=="sfx") sfxLevel=level;
+        }
+        function SaveVolumes()
+        {
+            io.Store("musicVolume",musicLevel+1);
+            io.Store("sfxVolume",sfxLevel+1);
+        }
+        function MusicGain()
+        {
+            if (muted) return 0;
+            let mix= audioOpen ? 1 : (state==Paused ? .42 : (state==Won || state==Lost ? .58 : 1));
+            return musicLevel*.01*mix;
+        }
+        function EffectsGain() { return muted ? 0 : sfxLevel*.01; }
 
         // The two players share throttle, braking and load response. The bridge smooths changes.
         function EngineLevel()
         {
-            if (muted || state!=Playing) return 0;
-            return .22*boost*(1-.78*brake);
+            if (muted || sfxLevel==0 || audioOpen || state!=Playing) return 0;
+            return .29*boost*(1-.78*brake);
         }
         function EnginePitch()
         {
-            return .86+.37*Limit(Dist(tug.vx,tug.vy)/372,0,1)-(hook==null ? 0 : .09);
+            return .78+.53*Limit(Dist(tug.vx,tug.vy)/372,0,1)-(hook==null ? 0 : .09);
         }
 
         function SetDock(x, y)
@@ -75,7 +101,8 @@ class Body {
             clock = delay = shield = noticeTime = shake = boost = brake = pulse = 0;
             hook = null;
             underway = inRange = false;
-            nextPing = nextBrake = 0;
+            nextPing = nextBrake = nextWarning = 0;
+            nearMine = false;
             paid = shots = total = planets = mines = rating = 0;
             lives = 3;
             par = times[sector];
@@ -111,6 +138,13 @@ class Body {
                 Cue("click");
                 return;
             }
+            if (cmd=="audio") {
+                audioOpen=!audioOpen;
+                if (!audioOpen) SaveVolumes();
+                Cue("click");
+                return;
+            }
+            if (audioOpen) return;
             if (cmd == "go") {
                 if (state == Home || state == Guide || state == Map) Start(sector);
                 else if (state == Won) {
@@ -165,7 +199,7 @@ class Body {
 
         function Toggle()
         {
-            if (state != Playing) return;
+            if (state != Playing || audioOpen) return;
             if (hook != null) {
                 hook.thrown=true;
                 hook.vx+=tug.vx*.30; hook.vy+=tug.vy*.30;
@@ -270,11 +304,19 @@ class Body {
                 }
             }
             Move(tug,dt,stop ? 9.8 : 1.22,372);
+            let closest=10000;
             for (let i=0; i<mines; i++) {
                 let dx=tug.x-hazards[i].x, dy=tug.y-MineY(i), d=Dist(dx,dy);
+                closest=Math.min(d,closest);
                 if (d<42 && shield<=0) { Hit(); tug.vx=245*dx/Math.max(d,1); tug.vy=245*dy/Math.max(d,1); }
             }
             if (state!=Playing) return;
+            // Use separate entry and exit radii to prevent chirps along the boundary.
+            if (closest>155) nearMine=false;
+            if (!nearMine && closest<122 && shield<=0) {
+                nearMine=true;
+                if (clock>=nextWarning) { Cue("warning"); nextWarning=clock+1.8; }
+            }
             for (let i=0; i<total; i++) {
                 let b=cargo[i];
                 if (!b.free || b.banked) continue;
@@ -294,7 +336,7 @@ class Body {
         {
             let delta=Limit(seconds,0,.1);
             age+=delta;
-            if (state!=Playing) return;
+            if (audioOpen || state!=Playing) return;
             noticeTime=Math.max(0,noticeTime-delta);
             delay+=delta;
             while (delay>=Step && state==Playing) { Tick(x,y,stop); delay-=Step; }
@@ -376,7 +418,7 @@ class Body {
             Button("Launch mission", "go",210,519,266,true);
             Button("Sector map", "map",451,519,179);
             Mini("HOW TO FLY", "guide",153,596,151);
-            Mini(muted ? "SOUND  OFF" : "SOUND  ON", "mute",320,596,148);
+            Mini(muted ? "AUDIO  OFF" : "AUDIO  MIX", "audio",320,596,148);
             Txt("01 — 06    /    ORBITAL CONTRACTS",78,673,15,Soft,1);
         }
 
@@ -416,12 +458,12 @@ class Body {
                 Txt(first,x+12,468,20,White,0,1); Txt(second,x+12,497,20,Soft,0,1);
             }
             Button("Start flying", "go",640,591,245,true);
-            Txt("Mouse   /   Hold left to steer     Right click to link     P pause     R restart     M sound",640,673,16,Soft,1,1);
+            Txt("Mouse   /   Hold left to steer     Right click to link     P pause     R restart     V audio     M mute",640,673,16,Soft,1,1);
         }
 
         function ResultPage()
         {
-            Brand(); Mini(muted ? "SOUND OFF" : "SOUND ON","mute",1162,49,144);
+            Brand(); Mini(muted ? "AUDIO  OFF" : "AUDIO  MIX","audio",1162,49,144);
             let success=state==Won, paused=state==Paused;
             Txt("SECTOR "+Digit(sector+1)+"    /    "+titles[sector],640,142,21,Aqua,1,1);
             let title=success ? (sector==5 ? "Last orbit cleared" : "Cargo secured") : (paused ? "Flight paused" : "Hull breached");
@@ -522,7 +564,7 @@ class Body {
             for (let i=0;i<3;i++) Tile(506+33*i,55,27,12,i<lives ? Aqua : Dim,1,"key");
             Txt("TIME   /   PAR "+par+"s",670,27,14,Soft,1);
             Txt(TimeText(clock),669,54,23,clock<=par ? White : Gold);
-            Mini(muted ? "M  OFF" : "M  ON","mute",950,42,103);
+            Mini(muted ? "MUTED" : "AUDIO","audio",946,42,108);
             Mini("R  RETRY","restart",1072,42,110);
             Mini("P  PAUSE","back",1197,42,114);
             Tile(640,675,1280,90,Ink,.95); Tile(640,630,1280,1,Dim);
@@ -552,7 +594,7 @@ class Body {
             }
         }
     Init(ioBridge);
-return { Advance, Render, Action, Click, Start, Toggle, EngineLevel, EnginePitch, MovePointer(x,y){pointerX=x;pointerY=y}, 
-  get status(){return {state,sector,lives,paid,shots,total,tug,hook,clock,underway,hover,muted,stars,best,rating,focus,notice,shield}},
+return { Advance, Render, Action, Click, Start, Toggle, EngineLevel, EnginePitch, MusicGain, EffectsGain, SetVolume, SaveVolumes, Cue, MovePointer(x,y){pointerX=x;pointerY=y}, 
+  get status(){return {state,sector,lives,paid,shots,total,tug,hook,clock,underway,hover,muted,musicLevel,sfxLevel,audioOpen,stars,best,rating,focus,notice,shield}},
   blur(){if (state===Playing && underway) state=Paused}
 }}

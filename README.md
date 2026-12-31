@@ -17,16 +17,22 @@ Choose **Launch mission**. Hold the left mouse button over the gold crate. When 
 | Brake | Hold Shift |
 | Pause or resume | P or Escape |
 | Retry the sector | R |
-| Sound | M |
+| Audio mix | V or the Audio button |
+| Mute or restore both channels | M |
 | Pick a sector from the title or map | 1–6 |
 
 On a phone, turn the screen sideways, hold to steer and tap **Tether** or **Release**. To play without a connection, extract the offline ZIP and open the HTML file in a browser.
 
-## Sound effects
+## Music and sound effects
+
+**Ion Drift** is an original 96-second synthwave loop. A bass pulse and shimmering arpeggios carry through all six sectors. In the browser, press a key, click or tap inside the game to start audio.
+
+Open **Audio mix** from the title screen, choose **Audio** during flight or press **V**. The flight clock stops while you adjust the sliders. Set **Music** and **SFX** independently, use **Test SFX** to hear the tractor beam, then select **Done**. The game remembers each level on this device, including zero. **M** mutes both channels without changing the mix.
+
 
 The engine rises in pitch as you accelerate and drops under a towing load. Listen for a short ping when a crate enters tether range. A metal latch confirms the connection. A quick hiss means you released it, and a sharp twang means the line snapped. A slingshot delivery has a different confirmation from a regular drop-off.
 
-Press **M** or use the sound button to mute or restore effects. The game saves that setting on this device. In a browser, press a key, click or tap the game to enable playback.
+A short triple alert warns when a patrol mine comes close. Watch the red markers and steer clear.
 
 ## Six sectors
 
@@ -67,4 +73,4 @@ mono FlightTests.exe
 
 ## Credits
 
-Created by Mohan Sai Koppisetti with AI assistance. The title artwork was generated for Orbit Salvage. The gameplay sprites were created procedurally. The sound effects were edited and layered from original AI-generated recordings. [Space Grotesk](Assets/Resources/space-grotesk-OFL.txt), [DM Mono](Assets/Resources/dm-mono-OFL.txt) and [Montserrat](Assets/Resources/montserrat-OFL.txt) are included under their SIL Open Font Licenses.
+Created by Mohan Sai Koppisetti with AI assistance. The title artwork was generated for Orbit Salvage. The gameplay sprites were created procedurally. The original soundtrack and effects were created with AI assistance. The effects layer electronic sweeps with mechanical impacts and plasma noise. [Space Grotesk](Assets/Resources/space-grotesk-OFL.txt), [DM Mono](Assets/Resources/dm-mono-OFL.txt) and [Montserrat](Assets/Resources/montserrat-OFL.txt) are included under their SIL Open Font Licenses.

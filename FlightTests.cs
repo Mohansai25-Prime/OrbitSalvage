@@ -18,6 +18,26 @@ class FlightTests : IBridge
         Check(actual==ids,"Expected "+ids+" but heard "+actual);
         backend.cues.Clear();
     }
+    static void MixerChecks()
+    {
+        f=new Flight();f.Init(backend);f.Start(3);f.Advance(.1,1,0,false);
+        f.Action("audio");double now=f.clock;
+        f.Advance(.1,1,0,false);f.Toggle();
+        Check(f.clock==now && f.audioOpen && f.EngineLevel()==0,"audio must freeze flight");
+        ExpectSounds("launch,click");
+        f.SetVolume("music",0);f.SetVolume("sfx",100);
+        Check(f.MusicGain()==0 && f.EffectsGain()==1,"music isolated");
+        f.SetVolume("music",65);f.SetVolume("sfx",0);f.Cue("click");
+        Check(f.MusicGain()>.64 && f.EffectsGain()==0,"effects isolated");
+        f.Action("mute");Check(f.MusicGain()==0,"master muted");
+        f.Action("mute");f.Action("audio");ExpectSounds("");
+        f=new Flight();f.Init(backend);
+        Check(f.musicLevel==65 && f.sfxLevel==0,"persist volume including zero");
+        f.SetVolume("sfx",110);Check(f.sfxLevel==100,"volume clamp");
+        f.Start(3);f.tug.x=f.hazards[0].x-100;f.tug.y=f.MineY(0);
+        f.Tick(.1,0,false);f.Tick(.1,0,false);ExpectSounds("launch,warning");
+        backend.records.Clear();
+    }
     static void AudioChecks()
     {
         f=new Flight();f.Init(backend);f.Start(0);
@@ -89,6 +109,7 @@ class FlightTests : IBridge
     }
     static void Main()
     {
+        MixerChecks();
         AudioChecks();
         f=new Flight();f.Init(backend);f.Render();
         f.Action("map");f.Render();f.Action("guide");f.Render();f.Action("go");

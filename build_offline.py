@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MIME = {'.webp':'image/webp', '.png':'image/png', '.ttf':'font/ttf', '.wav':'audio/wav'}
+MIME = {'.webp':'image/webp', '.png':'image/png', '.ttf':'font/ttf', '.wav':'audio/wav', '.mp3':'audio/mpeg'}
 
 def inline(url):
     path = ROOT / url.split('?')[0]
@@ -19,6 +19,8 @@ def build():
     assets = json.loads(raw)
     for category in ('art', 'sfx'):
         assets[category] = {k:inline(v) for k,v in assets[category].items()}
+    assets['music'] = inline(assets['music'])
+    html = html.replace('url("cover.webp")', 'url("' + assets['art']['cover'] + '")')
     assets['fonts'] = [inline(v) for v in assets['fonts']]
     player = player.replace(raw, json.dumps(assets, separators=(',', ':')), 1)
     html = re.sub(r'<link rel="(?:preload|canonical)"[^>]*>\n', '', html)

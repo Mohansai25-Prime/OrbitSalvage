@@ -1,83 +1,118 @@
 "use strict";
-const assets = {"art":{"cover":"cover.webp","crate":"Assets/Resources/crate.png","dock":"Assets/Resources/dock.png","dot":"Assets/Resources/dot.png","emblem":"Assets/Resources/emblem.png","flare":"Assets/Resources/flare.png","halo":"Assets/Resources/halo.png","key":"Assets/Resources/key.png","medal":"Assets/Resources/medal.png","mine":"Assets/Resources/mine.png","orbit":"Assets/Resources/orbit.png","panel":"Assets/Resources/panel.png","sky":"sky.webp","target":"Assets/Resources/target.png","tug":"Assets/Resources/tug.png","white":"Assets/Resources/white.png","world0":"Assets/Resources/world0.png","world1":"Assets/Resources/world1.png","world2":"Assets/Resources/world2.png","world3":"Assets/Resources/world3.png"},"sfx":{"brake":"Assets/Resources/brake.wav?v=2","click":"Assets/Resources/click.wav?v=2","dock":"Assets/Resources/dock.wav?v=2","drop":"Assets/Resources/drop.wav?v=2","engine":"Assets/Resources/engine.wav?v=2","fail":"Assets/Resources/fail.wav?v=2","hit":"Assets/Resources/hit.wav?v=2","hook":"Assets/Resources/hook.wav?v=2","launch":"Assets/Resources/launch.wav?v=2","miss":"Assets/Resources/miss.wav?v=2","ready":"Assets/Resources/ready.wav?v=2","sling":"Assets/Resources/sling.wav?v=2","snap":"Assets/Resources/snap.wav?v=2","win":"Assets/Resources/win.wav?v=2"},"fonts":["Assets/Resources/SpaceGrotesk_700Bold.ttf","Assets/Resources/DMMono_400Regular.ttf","Assets/Resources/Montserrat_700Bold_Italic.ttf"]};
+const assets = {"art":{"cover":"cover.webp","crate":"Assets/Resources/crate.png","dock":"Assets/Resources/dock.png","dot":"Assets/Resources/dot.png","emblem":"Assets/Resources/emblem.png","flare":"Assets/Resources/flare.png","halo":"Assets/Resources/halo.png","key":"Assets/Resources/key.png","medal":"Assets/Resources/medal.png","mine":"Assets/Resources/mine.png","orbit":"Assets/Resources/orbit.png","panel":"Assets/Resources/panel.png","sky":"sky.webp","target":"Assets/Resources/target.png","tug":"Assets/Resources/tug.png","white":"Assets/Resources/white.png","world0":"Assets/Resources/world0.png","world1":"Assets/Resources/world1.png","world2":"Assets/Resources/world2.png","world3":"Assets/Resources/world3.png"},"sfx":{"brake":"Assets/Resources/brake.wav?v=3","click":"Assets/Resources/click.wav?v=3","dock":"Assets/Resources/dock.wav?v=3","drop":"Assets/Resources/drop.wav?v=3","engine":"Assets/Resources/engine.wav?v=3","fail":"Assets/Resources/fail.wav?v=3","hit":"Assets/Resources/hit.wav?v=3","hook":"Assets/Resources/hook.wav?v=3","launch":"Assets/Resources/launch.wav?v=3","miss":"Assets/Resources/miss.wav?v=3","ready":"Assets/Resources/ready.wav?v=3","sling":"Assets/Resources/sling.wav?v=3","snap":"Assets/Resources/snap.wav?v=3","warning":"Assets/Resources/warning.wav?v=3","win":"Assets/Resources/win.wav?v=3"},"fonts":["Assets/Resources/SpaceGrotesk_700Bold.ttf","Assets/Resources/DMMono_400Regular.ttf","Assets/Resources/Montserrat_700Bold_Italic.ttf"],"music":"Assets/Resources/ion-drift.mp3"};
 const canvas=document.querySelector("canvas"),ctx=canvas.getContext("2d",{alpha:false});
 let game,down=new Set(),braking=false,drag=false,px=-100,py=-100,previous=0;
 const palette=new Map(),art={},labels=[];
 const faces=["Grotesk","DM","Headline"];
-// Decode once per clip. A user gesture unlocks playback on mobile and in the portfolio.
-function createMixer(files){
- const Context=window.AudioContext||window.webkitAudioContext;
+// Keep two live buses. A setting changes the sound already in progress, including the engine.
+function createMixer(files,score){
+ const Audio=window.AudioContext||window.webkitAudioContext;
  const tracks=new Map(),voices=new Set();
- let context,engineClip,motor,volume,generation=0;
- const urls=Object.entries(files);
- const bytes=urls.map(([,src])=>fetch(src).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
+ let context,motor,engine,throttle,fx,music,loop,generation=0,away=false;
+ const load=src=>fetch(src).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+ const downloaded=Object.entries(files).map(([key,src])=>[key,load(src)]);
+ const trackData=load(score);
+
+ function bus(destination,level){
+  const node=context.createGain();
+  node.gain.value=level;
+  node.connect(destination);
+  return node;
+ }
+ function level(node,target,seconds=.025){
+  if(!node||node.target===target)return;
+  node.target=target;
+  node.gain.cancelScheduledValues(context.currentTime);
+  node.gain.setTargetAtTime(target,context.currentTime,seconds);
+ }
+ function balance(){
+  if(!game||!context)return;
+  const off=away||document.hidden;
+  const scoreGain=off?0:game.MusicGain();
+  level(music,scoreGain,scoreGain ? .055 : .006);
+  level(fx,off?0:game.EffectsGain(),.008);
+ }
+ function repeat(buffer,destination){
+  const source=context.createBufferSource();
+  source.buffer=buffer;
+  source.loop=true;
+  source.connect(destination);
+  source.start();
+  return source;
+ }
  function unlock(){
-  if(!Context)return;
+  away=false;
+  if(!Audio)return;
   if(!context){
-   try{context=new Context()}catch{return}
-   urls.forEach(([key],index)=>{
-    const decoded=bytes[index].then(b=>b?context.decodeAudioData(b):null).catch(()=>null);
+   try{context=new Audio()}catch{return}
+   fx=bus(context.destination,game?game.EffectsGain():0);
+   music=bus(context.destination,0);
+   throttle=bus(fx,0);
+   const decode=bytes=>bytes.then(b=>b?context.decodeAudioData(b):null).catch(()=>null);
+   for(const [key,bytes] of downloaded){
+    const decoded=decode(bytes);
     tracks.set(key,decoded);
-    if(key==="engine")decoded.then(buffer=>{
-     if(!buffer)return;
-     engineClip=buffer;
-     volume=context.createGain();
-     volume.gain.value=0;
-     volume.connect(context.destination);
-    });
+    if(key==="engine")decoded.then(b=>{engine=b});
+   }
+   decode(trackData).then(buffer=>{
+    if(!buffer||loop)return;
+    loop=repeat(buffer,music);
+    balance();
    });
   }
   if(context.state!=="running")context.resume().catch(()=>{});
+  balance();
  }
  for(const event of ["pointerdown","keydown","touchend","click"])
   window.addEventListener(event,unlock,{capture:true,passive:true});
-
+ function stopMotor(){
+  if(motor){motor.stop();motor.disconnect();motor=null}
+  if(throttle){
+   throttle.gain.cancelScheduledValues(context.currentTime);
+   throttle.target=throttle.gain.value=0;
+  }
+ }
  function stop(){
   generation++;
   for(const source of voices)source.stop();
   voices.clear();
-  if(motor){motor.stop();motor.disconnect();motor=null}
-  if(volume){volume.gain.cancelScheduledValues(context.currentTime);volume.gain.value=0}
+  stopMotor();
  }
  function play(key){
-  if(!context||!tracks.has(key)||document.hidden)return;
-  if(key==="launch"||[0,2,5].includes(game.status.state))stop();
+  if(!context||!tracks.has(key)||document.hidden||away)return;
+  if(key==="launch"||game.status.audioOpen||[0,2,5].includes(game.status.state))stop();
   const token=generation;
-  const delay=key==="win" ? .26 : key==="fail" ? .19 : 0;
+  const delay=key==="win" ? .38 : key==="fail" ? .25 : 0;
   const start=context.currentTime+delay;
   tracks.get(key).then(buffer=>{
-   if(!buffer||token!==generation||game.status.muted||document.hidden||context.currentTime-start>.55)return;
-   const source=context.createBufferSource(), gain=context.createGain();
-   gain.gain.value=.8;
+   if(!buffer||token!==generation||!game.EffectsGain()||away||document.hidden||context.currentTime-start>.55)return;
+   const source=context.createBufferSource();
    source.buffer=buffer;
-   source.connect(gain).connect(context.destination);
+   source.connect(fx);
    if(voices.size>=8){const first=voices.values().next().value;first.stop();voices.delete(first)}
    voices.add(source);
-   source.onended=()=>{voices.delete(source);source.disconnect();gain.disconnect()};
+   source.onended=()=>{voices.delete(source);source.disconnect()};
    source.start(Math.max(start,context.currentTime));
   });
  }
  function update(){
-  if(!volume||document.hidden)return;
-  const level=.8*game.EngineLevel();
+  balance();
+  if(!engine||document.hidden||away)return;
+  const power=game.EngineLevel();
   if(!motor){
-   if(level<=0)return;
-   // The engine is decoded before its gain node is initialized.
-   motor=context.createBufferSource();
-   motor.buffer=engineClip;
-   motor.loop=true;
-   motor.connect(volume);motor.start();
+   if(power<=0)return;
+   motor=repeat(engine,throttle);
   }
-  const t=context.currentTime;
-  volume.gain.setTargetAtTime(level,t,.028);
-  motor.playbackRate.setTargetAtTime(game.EnginePitch(),t,.055);
-  if(!level && volume.gain.value<.0002){
-   motor.stop();motor.disconnect();motor=null;
-  }
+  level(throttle,power,.025);
+  motor.playbackRate.setTargetAtTime(game.EnginePitch(),context.currentTime,.05);
+  if(!power&&throttle.gain.value<.0002)stopMotor();
  }
- return {play,stop,update};
+ function background(){away=true;stop();balance()}
+ window.addEventListener("focus",()=>{away=false;balance()});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&document.hasFocus()){away=false;balance()}});
+ return {play,stop,update,background,balance};
 }
-const mixer=createMixer(assets.sfx);
+const mixer=createMixer(assets.sfx,assets.music);
 const io={
  Read(key){try{return Number(localStorage.getItem("OrbitSalvage.v1."+key))||0}catch{return 0}},
  Store(key,x){if(key==="mute" && x)mixer.stop();try{localStorage.setItem("OrbitSalvage.v1."+key,x)}catch{}},
@@ -117,7 +152,66 @@ function render(){
  canvas.style.cursor=game.status.hover?"pointer":game.status.state===1?"crosshair":"default";
 }
 function move(e){let r=canvas.getBoundingClientRect();px=(e.clientX-r.left)*1280/r.width;py=(e.clientY-r.top)*720/r.height;game.MovePointer(px,py)}
+const byId=id=>document.getElementById(id);
+const panel=byId("mix");
+function refreshPanel(){
+ const {muted,musicLevel,sfxLevel}=game.status;
+ panel.dataset.muted=String(muted);
+ panel.dataset.quiet=String(muted||!musicLevel);
+ byId("master").textContent=muted?"Unmute":"Mute all";
+ byId("testFX").disabled=muted||!sfxLevel;
+ for(const [id,level] of [["music",musicLevel],["sfx",sfxLevel]]){
+  const range=byId(id);
+  range.value=level;
+  range.style.setProperty("--pct",level+"%");
+  range.setAttribute("aria-valuetext",level+" percent");
+  byId(id+"Pct").textContent=level+"%";
+ }
+}
+function displayPanel(){
+ if(!game.status.audioOpen||panel.open)return;
+ down.clear();braking=drag=false;
+ refreshPanel();
+ panel.showModal();
+}
+function togglePanel(){
+ if(panel.open){
+  game.Action("audio");
+  panel.close();
+  canvas.focus({preventScroll:true});
+ }else{
+  game.Action("audio");
+  displayPanel();
+ }
+ mixer.balance();
+}
+function muteAll(){
+ game.Action("mute");
+ mixer.balance();refreshPanel();
+}
+function bindMixer(){
+ byId("openMix").hidden=false;
+ byId("openMix").onclick=togglePanel;
+ byId("master").onclick=muteAll;
+ byId("closeMix").onclick=togglePanel;
+ byId("testFX").onclick=()=>game.Cue("hook");
+ panel.oncancel=e=>{e.preventDefault();togglePanel()};
+ panel.onclick=e=>{
+  if(e.target!==panel)return;
+  const r=panel.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)togglePanel();
+ };
+ for(const id of ["music","sfx"]){
+  const control=byId(id);
+  control.oninput=()=>{
+   game.SetVolume(id,control.valueAsNumber);
+   mixer.balance();refreshPanel();
+  };
+  control.onchange=()=>game.SaveVolumes();
+ }
+}
 function binding(){
+ bindMixer();
  const brakeBtn=document.getElementById("brake");
  brakeBtn.onpointerdown=e=>{brakeBtn.setPointerCapture(e.pointerId);braking=true};
  brakeBtn.onlostpointercapture=brakeBtn.onpointerup=brakeBtn.onpointercancel=()=>{braking=false};
@@ -126,18 +220,24 @@ function binding(){
 
  window.addEventListener("resize",fit);
  window.addEventListener("keydown",e=>{
-  if((e.target.tagName==="A" || e.target.tagName==="BUTTON") && (e.key==="Enter"||e.key===" "))return;
   if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.code==="KeyV"||e.code==="KeyM"){
+   e.preventDefault();
+   if(!e.repeat){if(e.code==="KeyV")togglePanel();else muteAll()}
+   return;
+  }
+  if(panel.open)return;
+  if((e.target.tagName==="A" || e.target.tagName==="BUTTON") && (e.key==="Enter"||e.key===" "))return;
   const key=e.code;
   if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space","Enter","ShiftLeft","ShiftRight"].includes(key))e.preventDefault();
   down.add(key);
   if(e.repeat)return;
-  let cmd={KeyR:"restart",KeyP:"back",Escape:"back",KeyM:"mute",Space:"go",Enter:"go",NumpadEnter:"go"}[key];
+  let cmd={KeyR:"restart",KeyP:"back",Escape:"back",Space:"go",Enter:"go",NumpadEnter:"go"}[key];
   if(cmd)game.Action(cmd);
   if((game.status.state===5||game.status.state===0)&&/^Digit[1-6]$/.test(key))game.Start(Number(key.at(-1))-1);
  });
  window.addEventListener("keyup",e=>down.delete(e.code));
- function background(){down.clear();braking=false;drag=false;game.blur();mixer.stop()}
+ function background(){down.clear();braking=false;drag=false;if(panel.open)game.SaveVolumes();game.blur();mixer.background()}
  window.addEventListener("blur",background);
  window.addEventListener("pagehide",background);
  document.addEventListener("visibilitychange",()=>{if(document.hidden)background()});
@@ -148,7 +248,7 @@ function binding(){
   if(e.button===2&&game.status.state===1){game.Toggle();return}
   if(e.button!==0)return;
   canvas.setPointerCapture(e.pointerId);
-  if(game.Click())return;
+  if(game.Click()){displayPanel();return}
   if(game.status.state!==1)return;
   if(py>=630){game.Toggle();return}
   drag=py>=84;
@@ -160,7 +260,7 @@ function frame(now){
  let a=Number(down.has("ArrowRight")||down.has("KeyD"))-Number(down.has("ArrowLeft")||down.has("KeyA"));
  let b=Number(down.has("ArrowDown")||down.has("KeyS"))-Number(down.has("ArrowUp")||down.has("KeyW"));
  let brake=braking||down.has("ShiftLeft")||down.has("ShiftRight");
- if(s.state!==1)drag=false;
+ if(s.state!==1||s.audioOpen)drag=false;
  if(drag){let dx=px-s.tug.x,dy=py-s.tug.y;a=(dx*4-s.tug.vx)/155;b=(dy*4-s.tug.vy)/155;if(Math.hypot(dx,dy)<15)brake=true}
  game.Advance(Math.min(.1,(now-previous)*.001),a,b,brake);previous=now;
  mixer.update();render();requestAnimationFrame(frame);

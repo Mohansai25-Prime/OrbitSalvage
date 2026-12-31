@@ -23,8 +23,8 @@ for cs in ('Flight','Display'):
  s=re.sub(r'Math\.(\w+)',lambda m:'Math.'+(m[1] if m[1]=='PI' else m[1].lower()),s)
  out+=s
 out+='''Init(ioBridge);
-return { Advance, Render, Action, Click, Start, Toggle, EngineLevel, EnginePitch, MovePointer(x,y){pointerX=x;pointerY=y}, 
-  get status(){return {state,sector,lives,paid,shots,total,tug,hook,clock,underway,hover,muted,stars,best,rating,focus,notice,shield}},
+return { Advance, Render, Action, Click, Start, Toggle, EngineLevel, EnginePitch, MusicGain, EffectsGain, SetVolume, SaveVolumes, Cue, MovePointer(x,y){pointerX=x;pointerY=y}, 
+  get status(){return {state,sector,lives,paid,shots,total,tug,hook,clock,underway,hover,muted,musicLevel,sfxLevel,audioOpen,stars,best,rating,focus,notice,shield}},
   blur(){if (state===Playing && underway) state=Paused}
 }}
 '''
