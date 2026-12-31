@@ -1,0 +1,298 @@
+// All positions use virtual screen pixels with +Y down. Velocities are pixels/second.
+// No dependency on Unity in this file. FlightTests.cs can run it headless.
+using System;
+namespace OrbitSalvage
+{
+    public interface IBridge
+    {
+        void Draw(string id, double x, double y, double width, double height, double angle, string tint, double opacity);
+        void Label(string text, double x, double y, int size, int font, string color, int align);
+        void Sound(string id);
+        int Read(string key);
+        void Store(string key, int value);
+    }
+
+    public sealed class Body
+    {
+        public double x, y, vx, vy, radius;
+        public int skin;
+        public bool free, banked, thrown;
+        public Body(double x, double y, double radius = 17, int skin = 0)
+        {
+            this.x = x;
+            this.y = y;
+            this.radius = radius;
+            this.skin = skin;
+        }
+    }
+
+    public sealed partial class Flight
+    {
+        public const int Home = 0, Playing = 1, Paused = 2, Won = 3, Lost = 4, Map = 5, Guide = 6;
+        public const int Count = 6;
+        public const double Step = 1.0 / 120, Reach = 163, Gate = 69;
+        public IBridge io;
+        public int state = Home, sector = 0, lives = 3, total = 0, paid = 0, shots = 0;
+        public int planets = 0, mines = 0, par = 0, rating = 0;
+        public double clock = 0, age = 0, facing = 0, boost = 0, shield = 0, delay = 0;
+        public double pointerX = -100, pointerY = -100, brake = 0;
+        public double noticeTime = 0, pulse = 0, pulseX = 0, pulseY = 0, shake = 0;
+        public string notice = "", flashColor = "FFFFFF";
+        public bool muted = false, underway = false;
+        public Body tug = new Body(0, 0), dock = new Body(0, 0), hook = null;
+        public Body[] cargo = new Body[4], worlds = new Body[4], hazards = new Body[5];
+        public int[] best = new int[Count], stars = new int[Count];
+        public string[] titles = { "First light", "The long arc", "Twin wells", "Red line", "Split current", "Last orbit" };
+        public int[] times = { 15, 22, 33, 41, 50, 62 };
+        public string[] hints = {
+            "Fly near a gold crate. Press SPACE to tow it to the blue dock.",
+            "Swing wide. Planets pull harder when you get close.",
+            "Two wells, two crates. Hold SHIFT to slow your approach.",
+            "Avoid the red patrol mines. They break your magnetic link.",
+            "Release cargo before the dock to score a free-flight delivery.",
+            "Three crates. Three hull points. Use the gaps between planets."
+        };
+
+        public void Init(IBridge bridge)
+        {
+            io = bridge;
+            muted = io.Read("mute") == 1;
+            for (int i = 0; i < Count; i++) {
+                best[i] = io.Read("time" + i);
+                stars[i] = io.Read("stars" + i);
+            }
+        }
+
+        public double Dist(double x, double y) { return Math.Sqrt(x*x + y*y); }
+        public double Gap(Body a, Body b) { return Dist(a.x-b.x, a.y-b.y); }
+        public double Limit(double x, double low, double high) { return Math.Max(low, Math.Min(high, x)); }
+        public void Cue(string id) { if (!muted) io.Sound(id); }
+
+        public void SetDock(double x, double y)
+        {
+            dock = new Body(x, y);
+            tug = new Body(x + (x < 640 ? 96 : -96), y, 18);
+            facing = x < 640 ? 0 : Math.PI;
+        }
+        public void Box(double x, double y) { cargo[total++] = new Body(x,y,18); }
+        public void Well(double x, double y, double radius, int type) { worlds[planets++] = new Body(x,y,radius,type); }
+        public void Mine(double x, double y, double range) { hazards[mines++] = new Body(x,y,range); }
+        public void Start(int index)
+        {
+            sector = index;
+            state = Playing;
+            clock = delay = shield = noticeTime = shake = boost = brake = pulse = 0;
+            hook = null;
+            underway = false;
+            paid = shots = total = planets = mines = rating = 0;
+            lives = 3;
+            par = times[sector];
+            switch (sector) {
+                case 0:
+                    SetDock(150,342); Box(860,310); Well(624,499,78,0); break;
+                case 1:
+                    SetDock(145,466); Box(1080,245); Well(645,356,111,1); break;
+                case 2:
+                    SetDock(1125,350); Box(175,208); Box(182,516);
+                    Well(535,248,81,2); Well(755,471,79,0); break;
+                case 3:
+                    SetDock(150,224); Box(1020,210); Box(990,530);
+                    Well(606,363,96,3); Mine(855,325,145); Mine(360,420,105); break;
+                case 4:
+                    SetDock(1125,454); Box(165,184); Box(185,522); Box(690,184);
+                    Well(447,300,99,1); Well(824,467,81,2);
+                    Mine(650,360,125); Mine(969,250,87); break;
+                case 5:
+                    SetDock(140,371); Box(1135,185); Box(1130,538); Box(648,350);
+                    Well(440,197,72,2); Well(478,513,71,1); Well(903,355,88,0);
+                    Mine(314,350,161); Mine(761,349,174); Mine(1030,354,119); break;
+            }
+            Cue("launch");
+        }
+
+        // Button commands come from both the Unity input adapter and pointer hit tests.
+        public void Action(string cmd)
+        {
+            if (cmd == "mute") {
+                muted = !muted;
+                io.Store("mute", muted ? 1 : 0);
+                Cue("click");
+                return;
+            }
+            if (cmd == "go") {
+                if (state == Home || state == Guide || state == Map) Start(sector);
+                else if (state == Won) {
+                    if (sector == Count-1) { state = Map; sector = 0; }
+                    else Start(sector+1);
+                }
+                else if (state == Lost) Start(sector);
+                else if (state == Paused) state = Playing;
+                else Toggle();
+                return;
+            }
+            if (cmd == "back") {
+                if (state == Playing) state = Paused;
+                else if (state == Paused) state = Playing;
+                else state = Home;
+            }
+            if (cmd == "map") state = Map;
+            if (cmd == "home") state = Home;
+            if (cmd == "guide") state = Guide;
+            if (cmd == "restart" && state != Home && state != Guide && state != Map) { Start(sector); return; }
+            Cue("click");
+        }
+
+        public void Message(string text, string tint, double seconds = 1.4)
+        {
+            notice = text; flashColor = tint; noticeTime = seconds;
+        }
+        public void Burst(double x, double y) { pulseX=x; pulseY=y; pulse=.57; }
+
+        // A magnetic cable cannot pass through a planet. Project each centre onto the segment.
+        public bool Clear(Body a, Body b)
+        {
+            double dx = b.x-a.x, dy = b.y-a.y;
+            for (int i=0; i<planets; i++) {
+                Body p=worlds[i];
+                double u=Limit(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy+.00001),0,1);
+                if (Dist(a.x+u*dx-p.x,a.y+u*dy-p.y) < p.radius+2) return false;
+            }
+            return true;
+        }
+        public Body Nearest()
+        {
+            Body chosen = null;
+            double range=Reach;
+            for (int i=0; i<total; i++) {
+                Body b=cargo[i];
+                double d=Gap(tug,b);
+                if (!b.banked && d<=range && Clear(tug,b)) { chosen=b; range=d; }
+            }
+            return chosen;
+        }
+
+        public void Toggle()
+        {
+            if (state != Playing) return;
+            if (hook != null) {
+                hook.thrown=true;
+                hook.vx+=tug.vx*.30; hook.vy+=tug.vy*.30;
+                hook=null; Cue("drop"); Message("CARGO RELEASED",Gold,.8);
+            } else {
+                hook=Nearest();
+                if (hook==null) { Message("MOVE CLOSER TO A CRATE",Gold,1); Cue("miss"); return; }
+                underway=true; hook.free=true; hook.thrown=false; Cue("hook"); Message("LINK SECURED",Aqua,1);
+            }
+        }
+
+        public double MineY(int i) { return hazards[i].y+hazards[i].radius*Math.Sin(clock*(1.16+.13*i)+i*2.4); }
+
+        public void Hit()
+        {
+            if (shield>0 || state!=Playing) return;
+            lives--; shield=1.6; shake=.22; hook=null; Burst(tug.x,tug.y);
+            Message("IMPACT   /   HULL DAMAGED",Red); Cue("hit");
+            if (lives<=0) { state=Lost; Cue("fail"); }
+        }
+
+        // Semi-implicit Euler. Cargo stays parked until first contact, then falls freely.
+        public void Move(Body b, double dt, double drag, double maxSpeed)
+        {
+            for (int i=0; i<planets; i++) {
+                Body p=worlds[i];
+                double d=Math.Max(.01,Gap(b,p));
+                double strength=510*p.radius*p.radius/(d*d+.08*p.radius*p.radius);
+                b.vx+=(p.x-b.x)/d*strength*dt;
+                b.vy+=(p.y-b.y)/d*strength*dt;
+            }
+            double scale=Math.Min(1/(1+drag*dt),maxSpeed/Math.Max(.001,Dist(b.vx,b.vy)));
+            b.vx*=scale; b.vy*=scale;
+            b.x+=b.vx*dt; b.y+=b.vy*dt;
+            if (b.x<40 || b.x>1240) { b.x=Limit(b.x,40,1240); b.vx*=-.55; }
+            if (b.y<119 || b.y>603) { b.y=Limit(b.y,119,603); b.vy*=-.55; }
+            for (int i=0; i<planets; i++) {
+                Body p=worlds[i];
+                double d=Math.Max(.001,Gap(b,p)), r=p.radius+b.radius;
+                if (d>=r) continue;
+                double nx=(b.x-p.x)/d, ny=(b.y-p.y)/d;
+                b.x=p.x+r*nx; b.y=p.y+r*ny;
+                double inward=Math.Min(0,b.vx*nx+b.vy*ny);
+                b.vx-=inward*1.53*nx; b.vy-=inward*1.53*ny;
+                if (b==tug && inward < -118) Hit();
+            }
+        }
+
+        public void Bank(Body b)
+        {
+            bool freeShot = b.thrown && hook != b;
+            if (!freeShot) hook=null;
+            if (freeShot) shots++;
+            b.banked=true;
+            paid++;
+            Burst(dock.x,dock.y);
+            Message(freeShot ? "SLINGSHOT DELIVERY!" : "CARGO DELIVERED",Aqua);
+            Cue("dock");
+            if (paid<total) return;
+            state=Won;
+            rating=1+(lives==3 ? 1 : 0)+(clock<=par ? 1 : 0);
+            int ticks=Math.Max(1,(int)Math.Floor(clock*100+.5));
+            if (best[sector]==0 || ticks<best[sector]) best[sector]=ticks;
+            stars[sector]=Math.Max(stars[sector],rating);
+            io.Store("time"+sector,best[sector]); io.Store("stars"+sector,stars[sector]);
+            Cue("win");
+        }
+
+        public void Tick(double x, double y, bool stop)
+        {
+            double dt=Step;
+            double mag=Dist(x,y);
+            if (mag>.02) underway=true;
+            if (!underway) return;
+            clock+=dt;
+            boost=Math.Max(0,boost-dt*6); brake=Math.Max(0,brake-dt*7);
+            if (stop) brake=1;
+            if (mag>.02) {
+                boost=Math.Min(1,mag);
+                double target=Math.Atan2(y,x);
+                facing+=Math.Atan2(Math.Sin(target-facing),Math.Cos(target-facing))*.17;
+                double thrust=(stop ? 555 : 846)*dt/Math.Max(1,mag);
+                tug.vx+=x*thrust; tug.vy+=y*thrust;
+            }
+            shield=Math.Max(0,shield-dt); shake=Math.Max(0,shake-dt); pulse=Math.Max(0,pulse-dt);
+            // Damped spring along the radial direction leaves transverse momentum for swings.
+            if (hook!=null) {
+                double d=Math.Max(.01,Gap(tug,hook)), nx=(hook.x-tug.x)/d, ny=(hook.y-tug.y)/d;
+                if (d>248 || !Clear(tug,hook)) {
+                    hook=null; Message("TETHER SNAPPED",Red); Cue("miss");
+                } else {
+                    double vel=(hook.vx-tug.vx)*nx+(hook.vy-tug.vy)*ny;
+                    double impulse=Limit(54*(d-66)+10*vel,-1700,2800)*dt;
+                    hook.vx-=nx*impulse; hook.vy-=ny*impulse;
+                    tug.vx+=nx*impulse*.19; tug.vy+=ny*impulse*.19;
+                }
+            }
+            Move(tug,dt,stop ? 9.8 : 1.22,372);
+            for (int i=0; i<mines; i++) {
+                double dx=tug.x-hazards[i].x, dy=tug.y-MineY(i), d=Dist(dx,dy);
+                if (d<42 && shield<=0) { Hit(); tug.vx=245*dx/Math.Max(d,1); tug.vy=245*dy/Math.Max(d,1); }
+            }
+            if (state!=Playing) return;
+            for (int i=0; i<total; i++) {
+                Body b=cargo[i];
+                if (!b.free || b.banked) continue;
+                Move(b,dt,hook==b ? .98 : .25,536);
+                if (Gap(b,dock)<=Gate || (hook==b && Gap(tug,dock)<36 && Gap(b,dock)<113)) Bank(b);
+            }
+        }
+
+        public void Advance(double seconds, double x, double y, bool stop)
+        {
+            double delta=Limit(seconds,0,.1);
+            age+=delta;
+            if (state!=Playing) return;
+            noticeTime=Math.Max(0,noticeTime-delta);
+            delay+=delta;
+            while (delay>=Step && state==Playing) { Tick(x,y,stop); delay-=Step; }
+        }
+    }
+}
