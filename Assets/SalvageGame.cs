@@ -8,7 +8,7 @@ namespace OrbitSalvage
     public sealed class SalvageGame : MonoBehaviour, IBridge
     {
         [Header("Playtesting")]
-        [Range(1, 6)] public int startingSector = 1;
+        [Range(1, Flight.Count)] public int startingSector = 1;
         public bool skipTitle = false;
 
         readonly Flight game = new Flight();
@@ -69,7 +69,8 @@ namespace OrbitSalvage
                 music.Play();
             }
             MixAudio();
-            game.sector = Mathf.Clamp(startingSector,1,6)-1;
+            game.sector = Mathf.Clamp(startingSector,1,Flight.Count)-1;
+            game.mapFirst=game.sector<Flight.PageSize ? 0 : Flight.PageSize;
             if (skipTitle) game.Start(game.sector);
             Resize();
             Paint();
@@ -102,8 +103,11 @@ namespace OrbitSalvage
             else if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) game.Action("go");
             else if (Input.GetMouseButtonDown(1) && game.state==Flight.Playing) game.Toggle();
             if (game.state==Flight.Home || game.state==Flight.Map) {
-                for (int i=0;i<Flight.Count;i++)
-                    if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) game.Start(i);
+                if (Input.GetKeyDown(KeyCode.LeftArrow)) game.Action("core");
+                if (Input.GetKeyDown(KeyCode.RightArrow)) game.Action("outer");
+                int offset=game.state==Flight.Map ? game.mapFirst : 0;
+                for (int i=0;i<Flight.PageSize;i++)
+                    if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) game.Start(offset+i);
             }
             if (Input.GetMouseButtonDown(0)) {
                 // Refresh hover rectangles in the same frame as the click.
