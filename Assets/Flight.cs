@@ -14,7 +14,7 @@ namespace OrbitSalvage
 
     public sealed class Body
     {
-        public double x, y, vx, vy, radius;
+        public double x, y, vx, vy, radius, sweep, spin, phase, exposure;
         public int skin;
         public bool free, banked, thrown, scanned;
         public Body(double x, double y, double radius = 17, int skin = 0)
@@ -28,8 +28,13 @@ namespace OrbitSalvage
 
     public sealed partial class Flight
     {
-        public const int Home = 0, Playing = 1, Paused = 2, Won = 3, Lost = 4, Map = 5, Guide = 6, Hangar = 7;
-        public const int PageSize = 6, Count = 12;
+        public const int Home = 0, Playing = 1, Paused = 2, Won = 3, Lost = 4, Map = 5, Guide = 6, Hangar = 7, Briefing = 8;
+        public const int PageSize = 6, Rift = 12, Boss = 17, Count = 18;
+        public int[] fleet = { 1, 2, 1, 3, 2, 3 };
+        public int[] modules = { 0, 1, 2, 3, 0, 0 };
+        public int rig = 1;
+        public double bossMotion = 0, nextVolley = 0, fireAt = 0, aim = 0, damageFlash = 0;
+        public int rays = 0;
         public int mapFirst = 0;
         public Body scanner = null;
         public double trackY = 0, travel = 0, rate = 0;
@@ -52,8 +57,9 @@ namespace OrbitSalvage
         public Body[] cargo = new Body[4], worlds = new Body[4], hazards = new Body[5];
         public int[] best = new int[Count], stars = new int[Count];
         public string[] titles = { "First light", "The long arc", "Twin wells", "Debris belt", "Split current", "Last orbit",
-            "Relay run", "Drift port", "Ion tide", "Pulse lock", "Crossfire", "Event horizon" };
-        public int[] times = { 15, 22, 33, 41, 50, 62, 52, 51, 50, 54, 55, 69 };
+            "Relay run", "Drift port", "Ion tide", "Pulse lock", "Crossfire", "Event horizon",
+            "Periapsis", "Burn window", "Ion shear", "Time lock", "Eclipse", "The Warden" };
+        public int[] times = { 15, 22, 33, 41, 50, 62, 52, 51, 50, 54, 55, 69, 36, 39, 46, 45, 55, 49 };
         public string[] hints = {
             "Fly near a gold crate. Press SPACE to tow it to the blue dock.",
             "Swing wide. Planets pull harder when you get close.",
@@ -66,7 +72,13 @@ namespace OrbitSalvage
             "Solar wind pushes you and the cargo down. Enter high.",
             "Scan each crate. The dock only accepts cargo while OPEN.",
             "Fight the updraft, scan the cargo and intercept the moving dock.",
-            "Scan all four crates. Ride the current and time each delivery."
+            "Scan all four crates. Ride the current and time each delivery.",
+            "Use the Harpoon at long range. Back away if the lock turns red.",
+            "Use Overdrive as the cargo enters the violet ring.",
+            "Engage Null field before towing a crate across the blue current.",
+            "Scan each crate. Only Stasis opens this dock.",
+            "Shield before crossing the laser wall. Scan each crate on the way back.",
+            "Grab a core. Dodge the targeting lines before they turn solid."
         };
 
         // Milestones come from the best star rating in each sector. Never spend a record.
@@ -102,7 +114,7 @@ namespace OrbitSalvage
         }
         public double LinkRange() { return ship==1 ? 220 : Reach; }
         public bool Running(int i) { return active>0 && power==i; }
-        public bool HasPower() { return TotalStars()>=powerCost[power]; }
+        public bool HasPower() { return sector>=Rift && (state==Playing || state==Paused) || TotalStars()>=powerCost[power]; }
         public double Duration() { return power<2 ? 3 : (power==2 ? 5 : 4); }
         public double Cooldown() { return TotalStars()>=30 ? 7 : 10; }
         public string PowerStatus()
@@ -203,11 +215,36 @@ namespace OrbitSalvage
         public void Box(double x, double y) { cargo[total++] = new Body(x,y,18); }
         public void Well(double x, double y, double radius, int type) { worlds[planets++] = new Body(x,y,radius,type); }
         public void Debris(double x, double y, double range) { hazards[debrisCount++] = new Body(x,y,range); }
+        // A signed angular velocity chooses the direction. Patrols use a line instead.
+        public void Orbit(int planet, double radius, double spin, double phase)
+        {
+            Body center=worlds[planet];
+            Body m=new Body(center.x,center.y,radius);
+            m.spin=spin; m.phase=phase;
+            hazards[debrisCount++]=m;
+        }
+        public void Patrol(double x, double y, double dx, double dy)
+        {
+            Debris(x,y,dy);
+            hazards[debrisCount-1].sweep=dx;
+        }
         public void Start(int index)
         {
             if (index<0 || index>=Count) return;
-            sector = index;
-            mapFirst = index<PageSize ? 0 : PageSize;
+            sector=index; mapFirst=index-index%PageSize;
+            LoadEquipment();
+            if (index>=Rift) {
+                rig=fleet[index-Rift];
+                state=Briefing; Cue("click"); return;
+            }
+            Launch();
+        }
+        public void Launch()
+        {
+            // Mission gear is temporary. Only the Hangar writes saved equipment.
+            if (sector>=Rift) { ship=rig; power=modules[sector-Rift]; }
+            else LoadEquipment();
+            bossMotion=0; nextVolley=1.8; fireAt=aim=damageFlash=0; rays=0;
             scanner = null;
             travel = rate = windX = wind = openFor = closedFor = nextAdvice = 0;
             state = Playing;
@@ -232,11 +269,11 @@ namespace OrbitSalvage
                     Well(535,248,81,2); Well(755,471,79,0); break;
                 case 3:
                     SetDock(150,224); Box(1020,210); Box(990,530);
-                    Well(606,363,96,3); Debris(855,325,145); Debris(360,420,105); break;
+                    Well(606,363,96,3); Debris(855,325,145); Patrol(360,420,48,105); break;
                 case 4:
                     SetDock(1125,454); Box(165,184); Box(185,522); Box(690,184);
                     Well(447,300,99,1); Well(824,467,81,2);
-                    Debris(650,360,125); Debris(969,250,87); break;
+                    Orbit(0,154,-1.04,.6); Debris(969,250,87); break;
                 case 5:
                     SetDock(140,371); Box(1135,185); Box(1130,538); Box(648,350);
                     Well(440,197,72,2); Well(478,513,71,1); Well(903,355,88,0);
@@ -276,6 +313,46 @@ namespace OrbitSalvage
                     Box(133,174); Box(156,545); Box(332,366); Box(686,546);
                     Well(329,221,67,2); Well(880,207,69,3); Well(888,498,74,0);
                     Debris(227,365,137); Debris(586,344,166); Debris(993,353,130); Debris(775,371,116); break;
+                case 12:
+                    SetDock(140,356); Box(1125,182); Box(1135,540); Box(798,357);
+                    Well(468,275,73,1); Well(837,472,59,3);
+                    Orbit(0,138,1.38,.3); Orbit(1,112,-1.77,2.4);
+                    Patrol(656,451,-97,116); break;
+                case 13:
+                    SetDock(1144,360); travel=154; rate=.91;
+                    Box(138,188); Box(148,521); Box(405,353);
+                    Well(403,237,61,2); Well(846,472,61,0);
+                    scanner=new Body(648,351,76);
+                    Orbit(0,108,-1.9,1.1); Orbit(1,114,1.7,2.1);
+                    Patrol(956,230,130,0); break;
+                case 14:
+                    SetDock(142,359); travel=165; rate=.82;
+                    Box(1115,170); Box(1123,545); Box(888,359);
+                    Well(405,443,82,3); Well(879,243,61,2);
+                    windX=635; wind=-1100;
+                    Orbit(0,143,1.45,.5); Orbit(1,112,-2,1.9);
+                    Patrol(740,490,114,-72); Patrol(319,211,93,65); break;
+                case 15:
+                    SetDock(1145,357); travel=174; rate=1.08;
+                    Box(146,191); Box(151,536); Box(399,358);
+                    Well(385,478,62,1); Well(852,244,62,0);
+                    scanner=new Body(630,357,78);
+                    Orbit(0,108,1.93,2.8); Orbit(1,116,-1.89,.1);
+                    Patrol(835,493,178,0); Patrol(559,237,-94,91); break;
+                case 16:
+                    SetDock(141,355); travel=178; rate=1.03;
+                    openFor=2.1; closedFor=2.6;
+                    Box(1135,168); Box(1135,546); Box(895,363);
+                    Well(397,253,65,2); Well(917,472,61,3);
+                    scanner=new Body(546,389,75);
+                    Orbit(0,117,-1.84,2.1); Orbit(1,115,2.11,2.2);
+                    Patrol(398,496,128,-82); Patrol(913,201,120,67);
+                    Patrol(721,368,0,197); break;
+                case Boss:
+                    SetDock(1068,356); tug=new Body(136,354,18); facing=0;
+                    Box(276,357); Box(171,164); Box(179,550);
+                    Well(478,237,62,3); Well(707,479,64,1);
+                    Orbit(0,110,1.53,1.3); Orbit(1,113,-1.64,2.8); break;
             }
             trackY = dock.y;
             Cue("launch");
@@ -297,9 +374,18 @@ namespace OrbitSalvage
                 return;
             }
             if (audioOpen) return;
+            if (state==Briefing) {
+                if (cmd=="go") { Launch(); return; }
+                if ((cmd=="swap" || cmd=="left" || cmd=="right") && sector!=Rift) {
+                    int pick=rig;
+                    do { pick=(pick+(cmd=="left" ? 3 : 1))%4; } while (pick!=fleet[sector-Rift] && shipCost[pick]>TotalStars());
+                    rig=pick;
+                } else if (cmd=="map" || cmd=="back") state=Map;
+                Cue("click");return;
+            }
             if (cmd=="power") { Activate(); return; }
             if (cmd=="hangar" && (state==Home || state==Map || state==Won || state==Lost)) {
-                hangarFrom=state;
+                LoadEquipment(); hangarFrom=state;
                 state=Hangar;
                 Cue("click"); return;
             }
@@ -330,10 +416,10 @@ namespace OrbitSalvage
                 if (state == Map) Start(sector>=mapFirst && sector<mapFirst+PageSize ? sector : mapFirst);
                 else if (state == Home) Start(sector);
                 else if (state == Won) {
-                    if (sector == Count-1) { state = Map; Cue("click"); }
+                    if (sector == Count-1) { LoadEquipment(); state = Map; Cue("click"); }
                     else Start(sector+1);
                 }
-                else if (state == Lost) Start(sector);
+                else if (state == Lost) Launch();
                 else if (state == Paused) { state = Playing; Cue("click"); }
                 else Toggle();
                 return;
@@ -344,12 +430,18 @@ namespace OrbitSalvage
                 else state = Home;
             }
             if (cmd == "map") state = Map;
-            if (cmd=="core" || cmd=="outer") {
-                mapFirst=cmd=="outer" ? PageSize : 0;
+            if (cmd=="left" || cmd=="right") {
+                if (state==Home) mapFirst=cmd=="left" ? 0 : PageSize;
+                else mapFirst=(mapFirst+Count+(cmd=="left" ? -PageSize : PageSize))%Count;
+                state=Map;
+            }
+            if (cmd=="core" || cmd=="outer" || cmd=="rift") {
+                mapFirst=cmd=="rift" ? Rift : (cmd=="outer" ? PageSize : 0);
                 state=Map;
             }
             if (cmd == "home") state = Home;
-            if (cmd == "restart" && (state==Playing || state==Lost || state==Won || state==Paused)) { Start(sector); return; }
+            if (cmd == "restart" && (state==Playing || state==Lost || state==Won || state==Paused)) { Launch(); return; }
+            if (state==Map || state==Home) LoadEquipment();
             Cue("click");
         }
 
@@ -377,6 +469,7 @@ namespace OrbitSalvage
             for (int i=0; i<total; i++) {
                 Body b=cargo[i];
                 double d=Gap(tug,b);
+                if (sector==Rift && !b.free && d<166) continue;
                 if (!b.banked && d<=range && Clear(tug,b)) { chosen=b; range=d; }
             }
             return chosen;
@@ -391,15 +484,51 @@ namespace OrbitSalvage
                 hook=null; nextPing=clock+.65; Cue("drop"); Message("CARGO RELEASED",Gold,.8);
             } else {
                 hook=Nearest();
-                if (hook==null) { Message("MOVE CLOSER TO A CRATE",Gold,1); Cue("miss"); return; }
+                if (hook==null) { Message(sector==Rift ? "LINK FROM THE OUTER BAND" : "MOVE CLOSER TO A CRATE",Gold,1); Cue("miss"); return; }
                 underway=true; hook.free=true; hook.thrown=false; Cue("hook"); Message("LINK SECURED",Aqua,1);
             }
         }
 
-        public double DebrisY(int i) { return hazards[i].y+hazards[i].radius*Math.Sin(debrisClock*(1.16+.13*i)+i*2.4); }
+        public double Drift(int i) { return Math.Sin(debrisClock*(1.16+.13*i)+i*2.4); }
+        public double DebrisX(int i)
+        {
+            Body m=hazards[i];
+            return m.x+(m.spin==0 ? m.sweep*Drift(i) : m.radius*Math.Cos(debrisClock*m.spin+m.phase));
+        }
+        public double DebrisY(int i)
+        {
+            Body m=hazards[i];
+            return m.y+m.radius*(m.spin==0 ? Drift(i) : Math.Sin(debrisClock*m.spin+m.phase));
+        }
+
+        // Lock an angle before firing. Hold the Warden still throughout the telegraph
+        // and pulse so the visible lines and collision test share one origin.
+        public bool Firing() { return rays>0 && clock>=fireAt; }
+        public double RayAngle(int i) { return aim+(i==0 ? 0 : (i==1 ? .235 : -.235)); }
+        public void Attack()
+        {
+            damageFlash=Math.Max(0,damageFlash-Step);
+            if (rays==0) {
+                dock.y=356+128*Math.Sin(bossMotion*.83);
+                if (clock>=nextVolley) {
+                    aim=Math.Atan2(tug.y-dock.y,tug.x-dock.x);
+                    rays=1+paid; fireAt=clock+1.23-.12*paid; Cue("warning");
+                }
+            } else if (clock>=fireAt+.38) {
+                rays=0; nextVolley=clock+2.45-.42*paid;
+            } else if (Firing()) {
+                if (clock-Step<fireAt) Cue("snap");
+                double x=tug.x-dock.x,y=tug.y-dock.y;
+                for (int i=0;i<rays;i++) {
+                    double a=RayAngle(i);
+                    if (x*Math.Cos(a)+y*Math.Sin(a)>0 && Math.Abs(y*Math.Cos(a)-x*Math.Sin(a))<24) Hit();
+                }
+            }
+            if (Gap(tug,dock)<91) Hit();
+        }
 
         // All environmental motion uses flight time, so pause and the audio panel freeze it.
-        public bool DockOpen() { return closedFor==0 || Running(3) || clock%(openFor+closedFor)<openFor; }
+        public bool DockOpen() { return sector==15 ? Running(3) : closedFor==0 || Running(3) || clock%(openFor+closedFor)<openFor; }
         public double WindowLeft()
         {
             if (Running(3)) return active;
@@ -408,7 +537,28 @@ namespace OrbitSalvage
         }
         public void CheckDelivery(Body b)
         {
+            if (b.banked || state!=Playing) return;
+            if (sector==Boss) {
+                if (Gap(b,dock)<=106 && (b.thrown || (hook==b && Running(0)))) Bank(b);
+                return;
+            }
+            if (sector==14 && Math.Abs(b.x-windX)<WindRadius && !Running(2)) {
+                // Bounce the crate back to its entry side, including free shots.
+                if (hook==b) hook=null;
+                double side=b.x<windX ? -1 : 1;
+                b.x=windX+side*(WindRadius+2); b.vx=side*172; b.thrown=false;
+                if (clock>=nextAdvice) {
+                    Message("ION SHEAR   /   TOW WITH NULL FIELD",Violet);
+                    Cue("snap");nextAdvice=clock+1.5;
+                }
+            }
             if (scanner!=null && !b.scanned && Gap(b,scanner)<=scanner.radius) {
+                if (sector==13 && !Running(1)) {
+                    if (clock>=nextAdvice) {
+                        Message("ACTIVATE OVERDRIVE TO SCAN",Gold); nextAdvice=clock+1.3;
+                    }
+                    return;
+                }
                 b.scanned=true;
                 Burst(b.x,b.y);
                 Message("SCAN COMPLETE   /   HEAD TO THE DOCK",Violet,1.1);
@@ -437,6 +587,24 @@ namespace OrbitSalvage
             if (lives<=0) { state=Lost; Cue("fail"); }
         }
 
+        // A short pass is safe. Lingering lets the solar return current catch the
+        // ship and each loose crate independently, even with the engines at full burn.
+        public double EdgeDepth(Body b)
+        {
+            return Math.Max(0,Math.Max(Math.Abs(b.x-640)-508,Math.Abs(b.y-361)-148));
+        }
+        public void ReturnCurrent(Body b,double dt)
+        {
+            double depth=EdgeDepth(b);
+            b.exposure=Limit(b.exposure+(depth>0 ? 1 : -2)*dt,0,1.2);
+            if (depth<=0 || b.exposure<=.65) return;
+            double braking=1-Limit((b.exposure-.65)*2,0,1)*dt*8;
+            b.vx*=braking; b.vy*=braking;
+            double force=Limit((b.exposure-.65)/.48,0,1)*dt*3150;
+            b.vx+=force*Limit((640-b.x-508)/54,0,1)-force*Limit((b.x-640-508)/54,0,1);
+            b.vy+=force*Limit((361-b.y-148)/54,0,1)-force*Limit((b.y-361-148)/54,0,1);
+        }
+
         // Semi-implicit Euler. Cargo stays parked until first contact, then falls freely.
         public void Move(Body b, double dt, double drag, double maxSpeed)
         {
@@ -453,11 +621,13 @@ namespace OrbitSalvage
                 double force=Limit((WindRadius-Math.Abs(b.x-windX))/24,0,1);
                 b.vy+=wind*force*dt;
             }
+            ReturnCurrent(b,dt);
             double scale=Math.Min(1/(1+drag*dt),maxSpeed/Math.Max(.001,Dist(b.vx,b.vy)));
             b.vx*=scale; b.vy*=scale;
+            // Fade only outward motion into the last wisps. No wall or impact.
+            if (b.vx*(b.x-640)>0) b.vx*=Limit((600-Math.Abs(b.x-640))/18,0,1);
+            if (b.vy*(b.y-361)>0) b.vy*=Limit((242-Math.Abs(b.y-361))/18,0,1);
             b.x+=b.vx*dt; b.y+=b.vy*dt;
-            if (b.x<40 || b.x>1240) { b.x=Limit(b.x,40,1240); b.vx*=-.55; }
-            if (b.y<119 || b.y>603) { b.y=Limit(b.y,119,603); b.vy*=-.55; }
             for (int i=0; i<planets; i++) {
                 Body p=worlds[i];
                 double d=Math.Max(.001,Gap(b,p)), r=p.radius+b.radius;
@@ -477,9 +647,15 @@ namespace OrbitSalvage
             if (freeShot) shots++;
             b.banked=true;
             paid++;
+            if (sector>=13 && sector<=16) { active=0; recharge=0; }
             Burst(dock.x,dock.y);
             Message(freeShot ? "SLINGSHOT DELIVERY!" : "CARGO DELIVERED",Aqua);
             Cue(freeShot ? "sling" : "dock");
+            if (sector==Boss) {
+                rays=0; nextVolley=clock+1.55; damageFlash=.55; shake=.24;
+                Message("PLATE BROKEN   /   "+(3-paid)+" LEFT",Gold,1.55);
+                Cue("hit");
+            }
             if (paid<total) return;
             state=Won;
             rating=1+(lives==3 ? 1 : 0)+(clock<=par ? 1 : 0);
@@ -512,6 +688,7 @@ namespace OrbitSalvage
             }
             debrisClock+=dt*(Running(3) ? .15 : 1);
             if (travel>0) dock.y=trackY+travel*Math.Sin(clock*rate);
+            if (sector==Boss && rays==0) bossMotion+=dt;
             boost=Math.Max(0,boost-dt*6); brake=Math.Max(0,brake-dt*7);
             if (stop) {
                 if (brake==0 && clock>=nextBrake && Dist(tug.vx,tug.vy)>60) {
@@ -544,10 +721,13 @@ namespace OrbitSalvage
             Move(tug,dt,stop ? (ship==2 ? 14.7 : 9.8) : 1.22,topSpeed);
             double closest=10000;
             for (int i=0; i<debrisCount; i++) {
-                double dx=tug.x-hazards[i].x, dy=tug.y-DebrisY(i), d=Dist(dx,dy);
+                double dx=tug.x-DebrisX(i), dy=tug.y-DebrisY(i), d=Dist(dx,dy);
                 closest=Math.Min(d,closest);
                 if (d<42 && shield<=0 && !Running(0)) { Hit(); tug.vx=245*dx/Math.Max(d,1); tug.vy=245*dy/Math.Max(d,1); }
             }
+            if (state!=Playing) return;
+            if (sector==16 && Math.Abs(tug.x-720)<25) Hit();
+            if (sector==Boss) Attack();
             if (state!=Playing) return;
             // Use separate entry and exit radii to prevent chirps along the boundary.
             if (closest>155) nearDebris=false;

@@ -84,14 +84,19 @@ namespace OrbitSalvage
             Mini("HOW TO FLY", "guide",153,596,151);
             Mini(muted ? "AUDIO  OFF" : "AUDIO  MIX", "audio",320,596,148);
             Mini("OUTER RIM", "outer",475,596,132);
-            bool bay=Over(309,660,464,48);
+            bool bay=Over(210,660,266,48);
             if (bay) hover="hangar";
-            Tile(309,660,466,50,bay ? White : "497484",1,"panel");
-            Tile(309,660,463,47,bay ? "22506A" : "102F42",1,"panel");
-            Txt("H   HANGAR",98,660,18,Aqua,1);
-            Pic("medal",243,660,20,20,0,Gold);
-            Txt(TotalStars()+"/36",261,660,17,Gold,1);
-            Txt(NextReward(),523,660,16,White,0,2);
+            Tile(210,660,268,50,bay ? White : "497484",1,"panel");
+            Tile(210,660,265,47,bay ? "22506A" : "102F42",1,"panel");
+            Txt("H   HANGAR",99,660,18,Aqua,1);
+            Pic("medal",239,660,20,20,0,Gold);
+            Txt(TotalStars()+"/54",257,660,17,Gold,1);
+            bool rift=Over(451,660,179,48);
+            if (rift) hover="rift";
+            Tile(451,660,181,50,rift ? White : "DA7E55",1,"panel");
+            Tile(451,660,178,47,rift ? "783C3E" : "402337",1,"panel");
+            Pic("warden",392,660,43,43,age*.3);
+            Txt("THE RIFT",420,660,18,"FFCF89",1);
         }
 
         public void Chapter(string label, string cmd, double x, bool selected, string tint)
@@ -107,13 +112,14 @@ namespace OrbitSalvage
         {
             Brand(); Mini("BACK","home",1178,49,106);
             Mini("H   HANGAR","hangar",993,49,190);
-            bool rim=mapFirst>0;
-            string accent=rim ? Violet : Aqua;
+            bool rim=mapFirst==PageSize, rift=mapFirst==Rift;
+            string accent=rift ? Gold : (rim ? Violet : Aqua);
             Txt("Sector map",74,143,55);
-            Chapter("01-06   CORE","core",820,!rim,Aqua);
-            Chapter("07-12   OUTER RIM","outer",1084,rim,Violet);
-            Txt(rim ? "Outer Rim   /   Scan cargo, ride solar currents and time your approach." :
-                "Core   /   Learn to tow cargo, swing past planets and dodge drifting debris.",77,208,20,Soft);
+            Chapter("01-06   CORE","core",556,mapFirst==0,Aqua);
+            Chapter("07-12   OUTER RIM","outer",820,rim,Violet);
+            Chapter("13-18   THE RIFT","rift",1084,rift,Gold);
+            Txt(rift ? "The Rift   /   Choose a ship, master each power and defeat the Warden." : (rim ? "Outer Rim   /   Scan cargo, ride solar currents and time your approach." :
+                "Core   /   Learn to tow cargo, swing past planets and dodge drifting debris."),77,208,20,Soft);
             int earned=0;
             for (int slot=0;slot<PageSize;slot++) {
                 int i=mapFirst+slot;
@@ -124,7 +130,14 @@ namespace OrbitSalvage
                 Tile(x,y,362,170,highlight ? Gold : Dim,1,"panel");
                 Tile(x,y,359,167,highlight ? "1C3450" : "0A1931",1,"panel");
                 if (rim) Pic("orbit",x+110,y-16,118,118,age*.27,Violet,.65);
-                Pic("world"+(i%4),x+110,y-16,102,102);
+                if (i==Boss) {
+                    Pic("halo",x+109,y-16,160,160,0,Red,.6);
+                    Pic("warden",x+109,y-16,117,117,age*.19);
+                } else if (rift) {
+                    Pic("orbit",x+108,y-15,111,111,age*.35,Gold,.68);
+                    ShipArt(fleet[slot],x+109,y-15,112,-.54);
+                } else Pic("world"+(i%4),x+110,y-16,102,102);
+                if (rift) Txt(trials[slot],x-146,y+14,14,i==Boss ? Red : Gold,1);
                 Txt(Digit(i+1)+"    /    PAR "+times[i]+"s",x-146,y-51,16,accent,1);
                 Txt(titles[i],x-146,y-16,28);
                 if (rim) {
@@ -193,7 +206,7 @@ namespace OrbitSalvage
             int score=TotalStars();
             Txt("Hangar",68,126,50);
             Pic("medal",942,116,33,33,0,Gold);
-            Txt(score+" / 36 STARS",975,116,24,Gold,1);
+            Txt(score+" / 54 STARS",975,116,24,Gold,1);
             Txt("Pick one ship and one power. Equipping gear costs no stars.",288,130,20,Soft);
             Txt("01   /   SHIP",71,184,16,Aqua,1);
             Txt("02   /   POWER",71,422,16,Aqua,1);
@@ -306,7 +319,7 @@ namespace OrbitSalvage
                 GuideCard(2,"Use gravity","Planets pull you and the crate. Take","a wide turn to swing the load around.","A planet can cut through your cable.");
                 GuideCard(3,"Deliver the cargo","Tow the crate into the cyan dock or","let it coast in after release.","Deliver every crate to clear the sector.");
             } else if (guidePage==1) {
-                GuideCard(0,"Drifting debris","Asteroids and satellite wrecks follow","the orange dots. A hit cuts your link.","A triple beep warns you to turn.");
+                GuideCard(0,"Debris and currents","Orange dots trace paths and orbits.","Stay near an edge and the solar flow","pushes you and your cargo inward.");
                 GuideCard(1,"Violet scanner","If you see this ring, pull each crate","through it before you head to the dock.","A cyan check means the scan is saved.");
                 GuideCard(2,"Solar wind","The blue arrows push your ship and","cargo in the direction they point.","Enter high for a downward current.");
                 GuideCard(3,"Timed dock","Follow the dock along its dotted rail.","Deliver while OPEN. The outer marks","count down to the next change.");
@@ -322,6 +335,57 @@ namespace OrbitSalvage
             Txt("P   pause      R   retry      E   power      V   audio      M   mute      LEFT / RIGHT   turn page",640,688,16,Soft,1,1);
         }
 
+        public string[] trials = { "RANGE LOCK", "BOOST SCAN", "ION CURRENT", "STASIS DOCK", "LASER WALL", "BOSS FIGHT" };
+        public string[] goals = { "Catch the crates at long range", "Power the scanner", "Break through the current",
+            "Unlock the moving dock", "Cross the laser wall", "Crack three armor plates" };
+        public string[] stepOne = { "Brake as the cyan link appears. If the ring turns red, back away.",
+            "Swing each crate through the violet ring while Overdrive is on.",
+            "Fly out below the updraft. Grab a crate on the far side.",
+            "Scan each crate before approaching the dock.",
+            "Start close to the laser. Shield, cross, grab a crate and return.",
+            "Use the gold cores as weapons. Each hit breaks one plate." };
+        public string[] stepTwo = { "Link all three from a distance, one at a time. Tow each home.",
+            "Brake after the scan and aim for the moving dock.",
+            "Use Null field to tow it back. The blue lane breaks bare links.",
+            "Trigger Stasis on approach. The dock stays open for four seconds.",
+            "Scan on the way home, then time your run for the open dock.",
+            "Sling a core into the boss or tow it in with Shield active." };
+        public string[] tactics = { "Shield lets you cut across the orbiting debris for three seconds.",
+            "Each delivery recharges Overdrive. Save it for the next scan.",
+            "Null field lasts five seconds. Deliver to recharge it instantly.",
+            "Stasis also slows debris. A delivery restores your power.",
+            "A delivery recharges Shield. Use it for the next crossing.",
+            "Dodge the dashed lines. Each broken plate adds another beam." };
+        public void BriefingPage()
+        {
+            Brand(); Mini("SECTOR MAP","map",1130,49,162);
+            int n=sector-Rift, mod=modules[n], score=TotalStars();
+            string tint=PowerColor(mod);
+            bool loan=score<shipCost[rig] || score<powerCost[mod];
+            Txt("THE RIFT    /    SECTOR "+(sector+1)+"    /    "+trials[n],76,136,18,Gold,1);
+            Txt(titles[sector],70,202,66,White,2);
+            Txt(goals[n],77,286,32,tint);
+            Txt(stepOne[n],78,345,21);
+            Txt(stepTwo[n],78,386,21);
+            Txt(tactics[n],78,443,21,Soft);
+            Txt("SPACE   Tether or release      E   "+powers[mod]+"      SHIFT   Brake",79,518,17,Aqua,1);
+            Button(sector==Boss ? "Face the Warden" : "Launch mission","go",221,617,288,true);
+            Txt("ENTER    /    PAR "+times[sector]+"s",401,618,17,Soft,1);
+            Tile(1014,384,392,548,Dim,1,"panel");
+            Tile(1014,384,388,544,"09182D",1,"panel");
+            Txt(loan ? "MISSION LOAN" : "MISSION GEAR",1014,154,17,Gold,1,1);
+            Pic("halo",1014,304,360,328,0,sector==Boss ? Red : tint,.53);
+            Pic("orbit",1014,303,254,254,age*.16,tint,.67);
+            if (sector==Boss) Pic("warden",1014,304,238,238,age*.2);
+            else ShipArt(rig,1014,303+Math.Sin(age*2)*4,281,-.33);
+            PowerIcon(mod,887,473,23);
+            Txt(ships[rig]+"  +  "+powers[mod],930,473,21,tint);
+            if (sector!=Rift) Mini("<   CHANGE SHIP   >","swap",1014,534,232);
+            else Txt("Harpoon required",1014,534,19,White,0,1);
+            Txt(loan ? "Borrow locked gear for this flight." : "Your Hangar settings stay saved.",1014,586,18,Soft,0,1);
+            Txt(rig==3 ? "Armor blocks your first hit." : (rig==1 ? "35% more reach." : (rig==2 ? "18% faster with stronger brakes." : "Balanced handling.")),1014,615,18,Soft,0,1);
+        }
+
         public void ResultPage()
         {
             Brand(); Mini(muted ? "AUDIO  OFF" : "AUDIO  MIX","audio",1162,49,144);
@@ -329,20 +393,20 @@ namespace OrbitSalvage
             if (paused) Mini("F   HOW TO FLY","guide",972,49,176);
             else Mini("H   HANGAR","hangar",972,49,176);
             Txt("SECTOR "+Digit(sector+1)+"    /    "+titles[sector],640,142,21,Aqua,1,1);
-            string title=success ? (sector==Count-1 ? "Outer Rim cleared" : "Cargo secured") : (paused ? "Flight paused" : "Hull breached");
+            string title=success ? (sector==Boss ? "Warden defeated" : (sector==11 ? "Outer Rim cleared" : "Cargo secured")) : (paused ? "Flight paused" : "Hull breached");
             Txt(title,640,219,72,success ? Gold : (paused ? White : Red),2,1);
             if (success) {
                 for (int i=0; i<3; i++) Pic("medal",565+i*75,322+(i==1 ? -9 : 0),62,62,0,i<rating ? Gold : Dim);
-                string news=unlocked!="" ? "UNLOCKED   /   "+unlocked+"    •    HANGAR  [H]" : (gained>0 ? "+"+gained+"   /   "+TotalStars()+" STARS" : TotalStars()+" / 36 STARS");
+                string news=unlocked!="" ? "UNLOCKED   /   "+unlocked+"    •    HANGAR  [H]" : (gained>0 ? "+"+gained+"   /   "+TotalStars()+" STARS" : TotalStars()+" / 54 STARS");
                 Txt(news,640,374,17,Gold,1,1);
-                Txt("Delivered "+paid+"/"+total+"     •     Hull "+lives+"/3     •     Slingshots "+shots,640,405,23,White,0,1);
+                Txt((sector==Boss ? "Plates broken " : "Delivered ")+paid+"/"+total+"     •     Hull "+lives+"/3     •     Slingshots "+shots,640,405,23,White,0,1);
                 Txt(TimeText(clock)+"    /    PAR "+par+"s    /    BEST "+TimeText(best[sector]*.01),640,451,18,Soft,1,1);
             } else {
                 ShipArt(ship,640,328+6*Math.Sin(age*2),142,-.22);
                 Txt(paused ? "Take a breather. Your flight is on hold." : "Brake before impact. A wide arc keeps the cable clear.",640,415,22,Soft,0,1);
                 Txt("CARGO "+paid+" / "+total+"      HULL "+lives+" / 3      TIME "+TimeText(clock),640,460,17,Aqua,1,1);
             }
-            Button(paused ? "Resume" : (success ? (sector==Count-1 ? "Sector map" : (sector==PageSize-1 ? "Enter Outer Rim" : "Next sector")) : "Retry"),"go",640,544,285,true);
+            Button(paused ? "Resume" : (success ? (sector==Count-1 ? "Sector map" : (sector==PageSize-1 ? "Enter Outer Rim" : (sector==11 ? "Enter the Rift" : "Next sector"))) : "Retry"),"go",640,544,285,true);
             Button(success ? "Fly again" : "Sector map",success ? "restart" : "map",511,621,232);
             Button("Main menu","home",769,621,232);
         }
@@ -385,7 +449,7 @@ namespace OrbitSalvage
             Tile(x,y+dy,dx*2,7,tint,.16);
             Tile(x,y+dy,dx*2,1,tint,.9);
             if (Gap(tug,scanner)>45 && (hook==null || Gap(hook,scanner)>40))
-                Txt(ready ? "DONE" : "SCAN",x,y,18,tint,1,1);
+                Txt(ready ? "DONE" : (sector==13 && !Running(1) ? "BOOST" : "SCAN"),x,y,18,tint,1,1);
         }
 
         public void DrawDock(double beat)
@@ -406,8 +470,8 @@ namespace OrbitSalvage
             Pic("halo",dock.x,dock.y,256,256,0,tint,.26+beat*.1);
             Pic("dock",dock.x,dock.y,214,214,-age*.17,White,open ? 1 : .4);
             Pic("target",dock.x,dock.y,126,126,age*.55,tint,.78);
-            if (closedFor>0) {
-                double left=WindowLeft()/(Running(3) ? Duration() : (open ? openFor : closedFor));
+            if (closedFor>0 || sector==15) {
+                double left=sector==15 && !open ? 0 : WindowLeft()/(Running(3) ? Duration() : (open ? openFor : closedFor));
                 for (int i=0;i<32;i++) {
                     double a=i*Math.PI/16-Math.PI*.5;
                     Pic("white",dock.x+Math.Cos(a)*92,dock.y+Math.Sin(a)*92,8,4,a,tint,i<32*left ? 1 : .18);
@@ -417,14 +481,108 @@ namespace OrbitSalvage
                     Tile(dock.x,dock.y+18,69,3,Gold);
                 }
             }
-            if (Gap(tug,dock)>50) Txt(closedFor==0 ? "DOCK" : (open ? "OPEN" : "CLOSED"),dock.x,dock.y,16,tint,1,1);
+            if (Gap(tug,dock)>50) Txt(sector==15 ? (open ? "OPEN" : "STASIS") : (closedFor==0 ? "DOCK" : (open ? "OPEN" : "CLOSED")),dock.x,dock.y,16,tint,1,1);
+        }
+
+        public void SolarFlow()
+        {
+            // Wisps mark the direction. Brighten only the side the pilot approaches.
+            for (int axis=0;axis<2;axis++) {
+                for (int sign=-1;sign<=1;sign+=2) {
+                    bool side=axis==1;
+                    double depth=side ? sign*(tug.x-640)-508 : sign*(tug.y-361)-148;
+                    double heat=depth>0 ? Limit(tug.exposure/.85,0,1) : 0;
+                    string c=heat>.55 ? Gold : Blue;
+                    int count=side ? 7 : 16;
+                    for (int j=0;j<count;j++) {
+                        double v=(clock*1.11+j*.381+axis*.4)%1;
+                        double x=side ? 640+sign*(622-v*98) : 60+j*78;
+                        double y=side ? 136+j*73 : 361+sign*(268-v*100);
+                        double a=(.24+.63*heat)*Math.Sin(v*Math.PI);
+                        for (int k=-1;k<=1;k+=2)
+                            Beam(x,y,x+(side ? sign*9 : k*9),y+(side ? k*9 : sign*9),2+2*heat,c,a);
+                    }
+                }
+            }
+            if (tug.exposure>.34 && EdgeDepth(tug)>0) {
+                Pic("orbit",tug.x,tug.y,103,103,clock*2,Gold,.85);
+                double x=Limit(tug.x,106,1174), y=tug.y<361 ? tug.y+60 : tug.y-60;
+                Tile(x,y,168,28,Ink,.9,"panel");
+                Txt("SOLAR CURRENT",x,y,15,Gold,1,1);
+            }
+        }
+        public void DrawHazard(int i)
+        {
+            Body m=hazards[i];
+            double x=DebrisX(i), y=DebrisY(i);
+            bool close=Dist(tug.x-x,tug.y-y)<122;
+            string c=Running(3) ? Blue : "FF9948";
+            int count=m.spin==0 ? 17 : 38;
+            for (int j=0;j<count;j++) {
+                double a=j*2*Math.PI/count, u=j/8.0-1;
+                double px=m.spin==0 ? m.x+m.sweep*u : m.x+m.radius*Math.Cos(a);
+                double py=m.spin==0 ? m.y+m.radius*u : m.y+m.radius*Math.Sin(a);
+                Pic("dot",px,py,3.6,3.6,0,c,close ? .95 : .62);
+            }
+            if (m.spin!=0) {
+                double t=debrisClock*m.spin+m.phase;
+                for (int j=0;j<5;j++) {
+                    double a=t-(m.spin>0 ? 1 : -1)*(.23+j*.069);
+                    Pic("dot",m.x+m.radius*Math.Cos(a),m.y+m.radius*Math.Sin(a),8-j,8-j,0,c,.83-.12*j);
+                }
+            }
+            if (Running(3)) Pic("orbit",x,y,87,87,age,Blue);
+            HazardArt((sector-3+i)%4,x,y,62,(i%2==0 ? 1 : -1)*debrisClock*.58+i,close);
+        }
+
+        public void DrawWarden(double beat)
+        {
+            double x=dock.x,y=dock.y;
+            bool pulseOn=Firing();
+            for (int i=0;i<rays;i++) {
+                double a=RayAngle(i), dx=Math.Cos(a),dy=Math.Sin(a);
+                if (pulseOn) {
+                    Beam(x,y,x+dx*1470,y+dy*1470,47,Red,.27);
+                    Beam(x,y,x+dx*1470,y+dy*1470,17,"FF3945",.95);
+                    Beam(x,y,x+dx*1470,y+dy*1470,7,"FFF4C1",1);
+                } else {
+                    Beam(x,y,x+dx*1470,y+dy*1470,3,Red,.32);
+                    for (int j=0;j<48;j++) {
+                        double d=110+27*j+(clock*84)%27;
+                        Pic("white",x+dx*d,y+dy*d,15,3,a,Red,.98);
+                    }
+                }
+            }
+            double size=242+beat*6+damageFlash*53;
+            Pic("halo",x,y,412,412,0,Red,rays>0 ? .9 : .55);
+            Pic("target",x,y,269,269,-clock*.32,Red,.87);
+            Pic("warden",x,y,size,size,clock*(.29+.13*paid),"FFFFFF");
+            Pic("halo",x,y,167,167,0,Gold,rays>0 ? 1 : .17);
+            if (rays>0) {
+                double r=pulseOn ? 82 : 64+(fireAt-clock)*140;
+                Pic("orbit",x,y,r,r,clock*1.8,Gold);
+                Pic("dot",x,y,pulseOn ? 47 : 21,pulseOn ? 47 : 21,0,White,.93);
+            }
+            if (damageFlash>0) {
+                double r=265+(1-damageFlash/.55)*230;
+                Pic("orbit",x,y,r,r,clock,Gold,damageFlash*1.8);
+            }
         }
 
         public void Arena()
         {
             double beat=.5+.5*Math.Sin(age*4);
             jx=shake*Math.Sin(age*81)*26; jy=shake*Math.Cos(age*94)*19;
+            SolarFlow();
             if (wind!=0 && !Running(2)) DrawCurrent();
+            if (sector==16) {
+                string tint=Running(0) ? Aqua : Red;
+                Tile(720,357,50,545,tint,.08);
+                Tile(720,357,14,545,tint,.3);
+                Tile(720,357,4,545,tint,.9);
+                for (int i=0;i<10;i++) Pic("dot",720,94+(clock*175+i*53)%530,9,9,0,White);
+                Txt(Running(0) ? "PASS" : "SHIELD",720,110,15,tint,1,1);
+            }
             if (scanner!=null) DrawScanner(beat);
             for (int i=0;i<planets;i++) {
                 Body w=worlds[i];
@@ -432,16 +590,9 @@ namespace OrbitSalvage
                 Pic("orbit",w.x,w.y,w.radius*3.24,w.radius*3.24,age*.032,Soft,.4);
                 Pic("world"+w.skin,w.x,w.y,width,width,0,"FFFFFF");
             }
-            DrawDock(beat);
-            for (int i=0;i<debrisCount;i++) {
-                Body m=hazards[i];
-                double cy=DebrisY(i);
-                bool close=Dist(tug.x-m.x,tug.y-cy)<122;
-                for (int j=0;j<18;j++) Pic("dot",m.x,m.y+m.radius*(j/8.5-1),3,3,0,Running(3) ? Blue : "FF9447",close ? 1 : .62);
-                int kind=(sector-3+i)%4;
-                if (Running(3)) Pic("orbit",m.x,cy,87,87,age,Blue);
-                HazardArt(kind,m.x,cy,62,(i%2==0 ? 1 : -1)*debrisClock*.58+i,close);
-            }
+            if (sector==Boss) DrawWarden(beat);
+            else DrawDock(beat);
+            for (int i=0;i<debrisCount;i++) DrawHazard(i);
             Body near=Nearest();
             if (hook!=null) {
                 double d=Gap(hook,tug);
@@ -461,6 +612,12 @@ namespace OrbitSalvage
                 if (b.banked) continue;
                 bool target=near==b && hook==null;
                 string col=b.scanned ? Aqua : (scanner!=null ? Violet : (hook==b || target ? Aqua : Gold));
+                if (sector==Rift && !b.free && hook==null && Gap(b,tug)<306) {
+                    bool inside=Gap(b,tug)<166;
+                    Pic("orbit",b.x,b.y,440,440,age*.1,Aqua,.62);
+                    Pic("orbit",b.x,b.y,332,332,-age*.14,Red,.7);
+                    if (inside) Txt("BACK AWAY",b.x,b.y+51,16,Red,1,1);
+                }
                 if (b.scanned) {
                     Pic("orbit",b.x,b.y,101,101,-age*.9,Aqua,.85);
                     Beam(b.x-9,b.y+31,b.x-3,b.y+37,4,Aqua,1);
@@ -470,6 +627,11 @@ namespace OrbitSalvage
                 Pic("halo",b.x,b.y,109,109,0,col,.28+.16*beat);
                 Pic("target",b.x,b.y,radius,radius,0,col,target ? 1 : .75);
                 Pic("crate",b.x,b.y,44,44,b.free ? age*.94 : .15*Math.Sin(age+i));
+                if (sector==Boss) {
+                    Pic("halo",b.x,b.y,74,74,0,Gold,.83);
+                    Pic("dot",b.x,b.y,15,15,0,White);
+                    Pic("orbit",b.x,b.y,65,65,age*1.8,Gold);
+                }
                 if (target && Gap(b,tug)>36) {
                     double yy=b.y<165 ? b.y+59 : b.y-59;
                     double xx=Limit(b.x,88,1192);
@@ -479,8 +641,8 @@ namespace OrbitSalvage
             }
             for (int i=1; i<=8; i++) {
                 double back=.021*i;
-                string trail=TotalStars()==36 ? PowerColor(i%4) : (active>0 ? PowerColor(power) : Aqua);
-                double size=TotalStars()==36 || Running(1) ? 18-i : 10-i;
+                string trail=TotalStars()>=36 ? PowerColor(i%4) : (active>0 ? PowerColor(power) : Aqua);
+                double size=TotalStars()>=36 || Running(1) ? 18-i : 10-i;
                 Pic("dot",tug.x-tug.vx*back,tug.y-tug.vy*back,size,size,0,trail,.82-.085*i);
             }
             double exhaust=12+boost*(45+beat*9)*(Running(1) ? 1.65 : 1);
@@ -515,7 +677,10 @@ namespace OrbitSalvage
             Pic("emblem",50,42,45,45,age*.14,Aqua);
             Txt("SECTOR  "+Digit(sector+1)+" / "+Count,91,26,14,Aqua,1);
             Txt(titles[sector],90,55,25);
-            Txt("CARGO",350,27,14,Soft,1); Txt(paid+" / "+total,349,54,23,Gold);
+            if (sector==Boss) {
+                Txt("BOSS ARMOR",331,27,14,Red,1);
+                for (int i=0;i<3;i++) Tile(345+36*i,55,31,13,i<3-paid ? Red : Dim,1,"key");
+            } else { Txt("CARGO",350,27,14,Soft,1); Txt(paid+" / "+total,349,54,23,Gold); }
             Txt(armor>0 ? "HULL + ARMOR" : "HULL",493,27,14,armor>0 ? Gold : Soft,1);
             for (int i=0;i<3;i++) Tile(506+33*i,55,27,12,i<lives ? Aqua : Dim,1,"key");
             Txt("TIME   /   PAR "+par+"s",670,27,14,Soft,1);
@@ -531,6 +696,12 @@ namespace OrbitSalvage
                 else if (travel>0) instruction="Lead the moving dock or match its speed to deliver.";
             }
             if (hook==null && Nearest()!=null) instruction="Crate in range. Press SPACE to lock your magnetic tether.";
+            if (sector==13 && hook!=null && !hook.scanned) instruction="Activate Overdrive while the crate is in the violet ring.";
+            if (sector==14 && hook!=null && hook.x>windX) instruction="Activate Null field before the crate enters the current.";
+            if (sector==15 && hook!=null && hook.scanned) instruction="Activate Stasis near the dock to open it for four seconds.";
+            if (sector==Boss && hook!=null) instruction="Release the core toward the Warden or shield and tow it into the target.";
+            if (sector==Boss && rays>0) instruction="Dodge the red beams or activate Shield.";
+            if (tug.exposure>.34 && EdgeDepth(tug)>0) instruction="Solar current building. Steer back toward the center.";
             Txt(noticeTime>0 ? notice : instruction,640,656,21,noticeTime>0 ? flashColor : White,0,1);
             Txt("WASD   thrust",39,693,16,Soft,1);
             Txt("SHIFT   brake",219,693,16,Soft,1);
@@ -545,7 +716,9 @@ namespace OrbitSalvage
             PowerIcon(power,662,692,11);
             Txt("E  "+powers[power],689,692,18,powerTint);
             Txt(PowerStatus(),930,692,15,powerTint,1,2);
-            if (closedFor>0) {
+            if (sector==Boss) Txt(rays==0 ? "PHASE 0"+(paid+1) : (Firing() ? "BEAM ACTIVE" : "TARGET LOCK"),1217,694,17,rays>0 ? Red : Gold,1,2);
+            else if (sector==15 && !Running(3)) Txt("STASIS LOCK",1217,694,16,Gold,1,2);
+            else if (closedFor>0 || sector==15) {
                 int tenths=Math.Max(1,(int)Math.Floor(WindowLeft()*10+.999999));
                 string wait=(Running(3) ? "STASIS " : (DockOpen() ? "CLOSES IN " : "OPENS IN "))+(int)Math.Floor(tenths/10.0)+"."+(tenths%10)+"s";
                 Txt(wait,1217,694,17,DockOpen() ? Aqua : Gold,1,2);
@@ -564,7 +737,8 @@ namespace OrbitSalvage
             if (state==Playing) { Arena(); HUD(); }
             else {
                 Tile(640,360,1280,720,Ink,.42);
-                if (state==Map) MapPage();
+                if (state==Briefing) BriefingPage();
+                else if (state==Map) MapPage();
                 else if (state==Guide) GuidePage();
                 else if (state==Hangar) HangarPage();
                 else ResultPage();

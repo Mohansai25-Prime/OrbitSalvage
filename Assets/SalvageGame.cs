@@ -70,7 +70,7 @@ namespace OrbitSalvage
             }
             MixAudio();
             game.sector = Mathf.Clamp(startingSector,1,Flight.Count)-1;
-            game.mapFirst=game.sector<Flight.PageSize ? 0 : Flight.PageSize;
+            game.mapFirst=game.sector-game.sector%Flight.PageSize;
             if (skipTitle) game.Start(game.sector);
             Resize();
             Paint();
@@ -111,9 +111,12 @@ namespace OrbitSalvage
             } else if (game.state==Flight.Guide) {
                 if (Input.GetKeyDown(KeyCode.LeftArrow)) game.Action("prev");
                 if (Input.GetKeyDown(KeyCode.RightArrow)) game.Action("next");
+            } else if (game.state==Flight.Briefing) {
+                if (Input.GetKeyDown(KeyCode.LeftArrow)) game.Action("left");
+                if (Input.GetKeyDown(KeyCode.RightArrow)) game.Action("right");
             } else if (game.state==Flight.Home || game.state==Flight.Map) {
-                if (Input.GetKeyDown(KeyCode.LeftArrow)) game.Action("core");
-                if (Input.GetKeyDown(KeyCode.RightArrow)) game.Action("outer");
+                if (Input.GetKeyDown(KeyCode.LeftArrow)) game.Action("left");
+                if (Input.GetKeyDown(KeyCode.RightArrow)) game.Action("right");
                 int offset=game.state==Flight.Map ? game.mapFirst : 0;
                 for (int i=0;i<Flight.PageSize;i++)
                     if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) game.Start(offset+i);
