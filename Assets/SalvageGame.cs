@@ -99,10 +99,19 @@ namespace OrbitSalvage
             }
             if (Input.GetKeyDown(KeyCode.M)) game.Action("mute");
             if (Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)) game.Action("back");
+            else if (Input.GetKeyDown(KeyCode.E)) game.Action("power");
+            else if (Input.GetKeyDown(KeyCode.H)) game.Action("hangar");
+            else if (Input.GetKeyDown(KeyCode.F)) game.Action("guide");
             else if (Input.GetKeyDown(KeyCode.R)) game.Action("restart");
             else if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) game.Action("go");
             else if (Input.GetMouseButtonDown(1) && game.state==Flight.Playing) game.Toggle();
-            if (game.state==Flight.Home || game.state==Flight.Map) {
+            if (game.state==Flight.Hangar) {
+                for (int i=0;i<8;i++)
+                    if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) game.Equip(i);
+            } else if (game.state==Flight.Guide) {
+                if (Input.GetKeyDown(KeyCode.LeftArrow)) game.Action("prev");
+                if (Input.GetKeyDown(KeyCode.RightArrow)) game.Action("next");
+            } else if (game.state==Flight.Home || game.state==Flight.Map) {
                 if (Input.GetKeyDown(KeyCode.LeftArrow)) game.Action("core");
                 if (Input.GetKeyDown(KeyCode.RightArrow)) game.Action("outer");
                 int offset=game.state==Flight.Map ? game.mapFirst : 0;

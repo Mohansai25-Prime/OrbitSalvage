@@ -28,7 +28,7 @@ namespace OrbitSalvage
 
     public sealed partial class Flight
     {
-        public const int Home = 0, Playing = 1, Paused = 2, Won = 3, Lost = 4, Map = 5, Guide = 6;
+        public const int Home = 0, Playing = 1, Paused = 2, Won = 3, Lost = 4, Map = 5, Guide = 6, Hangar = 7;
         public const int PageSize = 6, Count = 12;
         public int mapFirst = 0;
         public Body scanner = null;
@@ -38,27 +38,27 @@ namespace OrbitSalvage
         public const double Step = 1.0 / 120, Reach = 163, Gate = 69;
         public IBridge io;
         public int state = Home, sector = 0, lives = 3, total = 0, paid = 0, shots = 0;
-        public int planets = 0, mines = 0, par = 0, rating = 0;
+        public int planets = 0, debrisCount = 0, par = 0, rating = 0;
         public double clock = 0, age = 0, facing = 0, boost = 0, shield = 0, delay = 0;
         public double pointerX = -100, pointerY = -100, brake = 0;
         public double noticeTime = 0, pulse = 0, pulseX = 0, pulseY = 0, shake = 0;
         public string notice = "", flashColor = "FFFFFF";
         public bool muted = false, underway = false;
-        public bool inRange = false, audioOpen = false, nearMine = false;
+        public bool inRange = false, audioOpen = false, nearDebris = false;
         public int musicLevel = 42, sfxLevel = 80;
         public double nextWarning = 0;
         public double nextPing = 0, nextBrake = 0;
         public Body tug = new Body(0, 0), dock = new Body(0, 0), hook = null;
         public Body[] cargo = new Body[4], worlds = new Body[4], hazards = new Body[5];
         public int[] best = new int[Count], stars = new int[Count];
-        public string[] titles = { "First light", "The long arc", "Twin wells", "Red line", "Split current", "Last orbit",
+        public string[] titles = { "First light", "The long arc", "Twin wells", "Debris belt", "Split current", "Last orbit",
             "Relay run", "Drift port", "Ion tide", "Pulse lock", "Crossfire", "Event horizon" };
         public int[] times = { 15, 22, 33, 41, 50, 62, 52, 51, 50, 54, 55, 69 };
         public string[] hints = {
             "Fly near a gold crate. Press SPACE to tow it to the blue dock.",
             "Swing wide. Planets pull harder when you get close.",
             "Two wells, two crates. Hold SHIFT to slow your approach.",
-            "Avoid the red patrol mines. They break your magnetic link.",
+            "Dodge drifting asteroids and wreckage along the dotted paths.",
             "Release cargo before the dock to score a free-flight delivery.",
             "Three crates. Three hull points. Use the gaps between planets.",
             "Tow each crate through the violet scanner before docking.",
@@ -68,6 +68,80 @@ namespace OrbitSalvage
             "Fight the updraft, scan the cargo and intercept the moving dock.",
             "Scan all four crates. Ride the current and time each delivery."
         };
+
+        // Milestones come from the best star rating in each sector. Never spend a record.
+        public int[] shipCost = { 0, 3, 10, 18 };
+        public int[] powerCost = { 1, 6, 14, 24 };
+        public string[] ships = { "Scout", "Harpoon", "Kestrel", "Titan" };
+        public string[] powers = { "Shield", "Overdrive", "Null field", "Stasis" };
+        public int ship = 0, power = 0, armor = 0, guidePage = 0;
+        public int hangarFrom = Home, guideFrom = Home, gained = 0;
+        public double active = 0, recharge = 0, debrisClock = 0;
+        public string unlocked = "";
+
+        public int TotalStars()
+        {
+            int sum=0;
+            for (int i=0;i<Count;i++) sum+=stars[i];
+            return sum;
+        }
+        public void LoadEquipment()
+        {
+            int pick=io.Read("ship"), ability=io.Read("power"), score=TotalStars();
+            ship=pick>=0 && pick<4 && shipCost[pick]<=score ? pick : 0;
+            power=ability>=0 && ability<4 && powerCost[ability]<=score ? ability : 0;
+        }
+        public void Equip(int slot)
+        {
+            if (state!=Hangar || audioOpen || slot<0 || slot>=8) return;
+            int i=slot%4;
+            if (TotalStars()<(slot<4 ? shipCost[i] : powerCost[i])) { Cue("miss");return; }
+            if (slot<4) { ship=i; io.Store("ship",ship); }
+            else { power=i; io.Store("power",power); }
+            Cue("hook");
+        }
+        public double LinkRange() { return ship==1 ? 220 : Reach; }
+        public bool Running(int i) { return active>0 && power==i; }
+        public bool HasPower() { return TotalStars()>=powerCost[power]; }
+        public double Duration() { return power<2 ? 3 : (power==2 ? 5 : 4); }
+        public double Cooldown() { return TotalStars()>=30 ? 7 : 10; }
+        public string PowerStatus()
+        {
+            if (!HasPower()) return "LOCKED";
+            if (active<=0 && recharge<=0) return "READY";
+            int seconds=Math.Max(1,(int)Math.Floor((active>0 ? active : recharge)+.99999));
+            return (active>0 ? "ON " : "WAIT ")+seconds+"s";
+        }
+        public void Activate()
+        {
+            if (state!=Playing || audioOpen) return;
+            if (!HasPower()) { Message("EARN ONE STAR TO UNLOCK SHIELD",Gold); return; }
+            if (active>0 || recharge>0) return;
+            underway=true;
+            active=Duration();
+            Message(powers[power]+" active",PowerColor(power),.9);
+            Burst(tug.x,tug.y);
+            Cue(power==1 ? "launch" : (power==0 ? "ready" : "sling"));
+        }
+        public string Reward(int score)
+        {
+            if (score==30) return "Fast recharge";
+            if (score==36) return "Prism trail";
+            for (int i=0;i<4;i++) {
+                if (score==powerCost[i]) return powers[i];
+                if (score==shipCost[i]) return ships[i];
+            }
+            return "";
+        }
+        public string NextReward()
+        {
+            int have=TotalStars();
+            for (int i=have+1;i<=36;i++) {
+                string item=Reward(i);
+                if (item!="") return item+" at "+i+(i==1 ? " star" : " stars");
+            }
+            return "All rewards unlocked";
+        }
 
         public void Init(IBridge bridge)
         {
@@ -80,8 +154,9 @@ namespace OrbitSalvage
             if (effects>0) sfxLevel=Math.Min(100,effects-1);
             for (int i = 0; i < Count; i++) {
                 best[i] = io.Read("time" + i);
-                stars[i] = io.Read("stars" + i);
+                stars[i] = Math.Max(0,Math.Min(3,io.Read("stars" + i)));
             }
+            LoadEquipment();
         }
 
         public double Dist(double x, double y) { return Math.Sqrt(x*x + y*y); }
@@ -127,7 +202,7 @@ namespace OrbitSalvage
         }
         public void Box(double x, double y) { cargo[total++] = new Body(x,y,18); }
         public void Well(double x, double y, double radius, int type) { worlds[planets++] = new Body(x,y,radius,type); }
-        public void Mine(double x, double y, double range) { hazards[mines++] = new Body(x,y,range); }
+        public void Debris(double x, double y, double range) { hazards[debrisCount++] = new Body(x,y,range); }
         public void Start(int index)
         {
             if (index<0 || index>=Count) return;
@@ -136,12 +211,15 @@ namespace OrbitSalvage
             scanner = null;
             travel = rate = windX = wind = openFor = closedFor = nextAdvice = 0;
             state = Playing;
+            armor=ship==3 ? 1 : 0;
+            unlocked=""; gained=0;
+            active=recharge=debrisClock=0;
             clock = delay = shield = noticeTime = shake = boost = brake = pulse = 0;
             hook = null;
             underway = inRange = false;
             nextPing = nextBrake = nextWarning = 0;
-            nearMine = false;
-            paid = shots = total = planets = mines = rating = 0;
+            nearDebris = false;
+            paid = shots = total = planets = debrisCount = rating = 0;
             lives = 3;
             par = times[sector];
             switch (sector) {
@@ -154,50 +232,50 @@ namespace OrbitSalvage
                     Well(535,248,81,2); Well(755,471,79,0); break;
                 case 3:
                     SetDock(150,224); Box(1020,210); Box(990,530);
-                    Well(606,363,96,3); Mine(855,325,145); Mine(360,420,105); break;
+                    Well(606,363,96,3); Debris(855,325,145); Debris(360,420,105); break;
                 case 4:
                     SetDock(1125,454); Box(165,184); Box(185,522); Box(690,184);
                     Well(447,300,99,1); Well(824,467,81,2);
-                    Mine(650,360,125); Mine(969,250,87); break;
+                    Debris(650,360,125); Debris(969,250,87); break;
                 case 5:
                     SetDock(140,371); Box(1135,185); Box(1130,538); Box(648,350);
                     Well(440,197,72,2); Well(478,513,71,1); Well(903,355,88,0);
-                    Mine(314,350,161); Mine(761,349,174); Mine(1030,354,119); break;
+                    Debris(314,350,161); Debris(761,349,174); Debris(1030,354,119); break;
                 case 6:
                     SetDock(137,355); Box(1120,179); Box(1112,528); Box(758,361);
                     scanner=new Body(496,357,88);
                     Well(862,218,68,2); Well(367,521,62,0);
-                    Mine(648,350,139); Mine(971,376,144); break;
+                    Debris(648,350,139); Debris(971,376,144); break;
                 case 7:
                     SetDock(1137,358); travel=157; rate=.65;
                     Box(153,162); Box(161,543); Box(522,350);
                     Well(378,357,91,1); Well(765,233,71,0);
-                    Mine(614,409,132); Mine(902,341,157); Mine(235,413,96); break;
+                    Debris(614,409,132); Debris(902,341,157); Debris(235,413,96); break;
                 case 8:
                     SetDock(144,360); travel=168; rate=.76;
                     windX=598; wind=275;
                     Box(1110,167); Box(1126,547); Box(820,395);
                     Well(386,425,77,3); Well(891,224,71,1);
-                    Mine(707,289,136); Mine(1005,363,129); Mine(299,259,83); break;
+                    Debris(707,289,136); Debris(1005,363,129); Debris(299,259,83); break;
                 case 9:
                     SetDock(1136,358); travel=144; rate=.78;
                     openFor=3.6; closedFor=2.4; scanner=new Body(713,399,85);
                     Box(169,182); Box(152,534); Box(544,162);
                     Well(440,340,88,0); Well(843,222,75,2);
-                    Mine(312,338,137); Mine(573,422,127); Mine(957,365,171); break;
+                    Debris(312,338,137); Debris(573,422,127); Debris(957,365,171); break;
                 case 10:
                     SetDock(137,362); travel=173; rate=.84;
                     openFor=3.1; closedFor=2.6; scanner=new Body(495,345,83); windX=706; wind=-340;
                     Box(1116,158); Box(1136,551); Box(872,385);
                     Well(351,197,63,1); Well(377,511,64,2); Well(968,320,70,3);
-                    Mine(320,356,81); Mine(827,309,146); Mine(595,415,139); break;
+                    Debris(320,356,81); Debris(827,309,146); Debris(595,415,139); break;
                 case 11:
                     SetDock(1142,359); travel=181; rate=.94;
                     scanner=new Body(690,357,80); windX=478; wind=390;
                     openFor=2.5; closedFor=2.9;
                     Box(133,174); Box(156,545); Box(332,366); Box(686,546);
                     Well(329,221,67,2); Well(880,207,69,3); Well(888,498,74,0);
-                    Mine(227,365,137); Mine(586,344,166); Mine(993,353,130); Mine(775,371,116); break;
+                    Debris(227,365,137); Debris(586,344,166); Debris(993,353,130); Debris(775,371,116); break;
             }
             trackY = dock.y;
             Cue("launch");
@@ -219,9 +297,38 @@ namespace OrbitSalvage
                 return;
             }
             if (audioOpen) return;
+            if (cmd=="power") { Activate(); return; }
+            if (cmd=="hangar" && (state==Home || state==Map || state==Won || state==Lost)) {
+                hangarFrom=state;
+                state=Hangar;
+                Cue("click"); return;
+            }
+            if (cmd=="guide" && (state==Home || state==Map || state==Paused || state==Hangar)) {
+                guideFrom=state; guidePage=0;
+                state=Guide; Cue("click"); return;
+            }
+            if (state==Guide) {
+                if (cmd=="back") state=guideFrom;
+                else if (cmd=="prev") guidePage=(guidePage+2)%3;
+                else if (cmd=="next") guidePage=(guidePage+1)%3;
+                else if (cmd=="basics") guidePage=0;
+                else if (cmd=="hazards") guidePage=1;
+                else if (cmd=="gear") guidePage=2;
+                else if (cmd=="go") {
+                    if (guideFrom==Paused) state=Playing;
+                    else if (guideFrom==Hangar) state=Hangar;
+                    else { Start(sector); return; }
+                }
+                Cue("click"); return;
+            }
+            if (state==Hangar) {
+                if (cmd=="back" || cmd=="go" || cmd=="hangar") state=hangarFrom;
+                else if (cmd=="map") state=Map;
+                Cue("click");return;
+            }
             if (cmd == "go") {
                 if (state == Map) Start(sector>=mapFirst && sector<mapFirst+PageSize ? sector : mapFirst);
-                else if (state == Home || state == Guide) Start(sector);
+                else if (state == Home) Start(sector);
                 else if (state == Won) {
                     if (sector == Count-1) { state = Map; Cue("click"); }
                     else Start(sector+1);
@@ -242,8 +349,7 @@ namespace OrbitSalvage
                 state=Map;
             }
             if (cmd == "home") state = Home;
-            if (cmd == "guide") state = Guide;
-            if (cmd == "restart" && state != Home && state != Guide && state != Map) { Start(sector); return; }
+            if (cmd == "restart" && (state==Playing || state==Lost || state==Won || state==Paused)) { Start(sector); return; }
             Cue("click");
         }
 
@@ -267,7 +373,7 @@ namespace OrbitSalvage
         public Body Nearest()
         {
             Body chosen = null;
-            double range=Reach;
+            double range=LinkRange();
             for (int i=0; i<total; i++) {
                 Body b=cargo[i];
                 double d=Gap(tug,b);
@@ -290,12 +396,13 @@ namespace OrbitSalvage
             }
         }
 
-        public double MineY(int i) { return hazards[i].y+hazards[i].radius*Math.Sin(clock*(1.16+.13*i)+i*2.4); }
+        public double DebrisY(int i) { return hazards[i].y+hazards[i].radius*Math.Sin(debrisClock*(1.16+.13*i)+i*2.4); }
 
         // All environmental motion uses flight time, so pause and the audio panel freeze it.
-        public bool DockOpen() { return closedFor==0 || clock%(openFor+closedFor)<openFor; }
+        public bool DockOpen() { return closedFor==0 || Running(3) || clock%(openFor+closedFor)<openFor; }
         public double WindowLeft()
         {
+            if (Running(3)) return active;
             if (closedFor==0) return 0;
             return (DockOpen() ? openFor : openFor+closedFor)-clock%(openFor+closedFor);
         }
@@ -320,7 +427,11 @@ namespace OrbitSalvage
 
         public void Hit()
         {
-            if (shield>0 || state!=Playing) return;
+            if (shield>0 || Running(0) || state!=Playing) return;
+            if (armor>0) {
+                armor=0; shield=1.6; shake=.12; Burst(tug.x,tug.y);
+                Message("ARMOR ABSORBED THE IMPACT",Gold); Cue("brake"); return;
+            }
             lives--; nextPing=clock+.55; shield=1.6; shake=.22; hook=null; Burst(tug.x,tug.y);
             Message("IMPACT   /   HULL DAMAGED",Red); Cue("hit");
             if (lives<=0) { state=Lost; Cue("fail"); }
@@ -329,14 +440,15 @@ namespace OrbitSalvage
         // Semi-implicit Euler. Cargo stays parked until first contact, then falls freely.
         public void Move(Body b, double dt, double drag, double maxSpeed)
         {
-            for (int i=0; i<planets; i++) {
+            // Null field disables acceleration, never solid-body collisions.
+            for (int i=0; i<planets && !Running(2); i++) {
                 Body p=worlds[i];
                 double d=Math.Max(.01,Gap(b,p));
                 double strength=510*p.radius*p.radius/(d*d+.08*p.radius*p.radius);
                 b.vx+=(p.x-b.x)/d*strength*dt;
                 b.vy+=(p.y-b.y)/d*strength*dt;
             }
-            if (wind!=0) {
+            if (wind!=0 && !Running(2)) {
                 // Ease in over the outer 24 pixels of the visible current.
                 double force=Limit((WindRadius-Math.Abs(b.x-windX))/24,0,1);
                 b.vy+=wind*force*dt;
@@ -373,7 +485,13 @@ namespace OrbitSalvage
             rating=1+(lives==3 ? 1 : 0)+(clock<=par ? 1 : 0);
             int ticks=Math.Max(1,(int)Math.Floor(clock*100+.5));
             if (best[sector]==0 || ticks<best[sector]) best[sector]=ticks;
+            int previous=TotalStars();
             stars[sector]=Math.Max(stars[sector],rating);
+            gained=TotalStars()-previous;
+            for (int i=previous+1;i<=previous+gained;i++) {
+                string reward=Reward(i);
+                if (reward!="") unlocked+=(unlocked=="" ? "" : " + ")+reward;
+            }
             io.Store("time"+sector,best[sector]); io.Store("stars"+sector,stars[sector]);
             Cue("win");
         }
@@ -385,6 +503,14 @@ namespace OrbitSalvage
             if (mag>.02) underway=true;
             if (!underway) return;
             clock+=dt;
+            if (active>0) {
+                active=Math.Max(0,active-dt);
+                if (active<.000001) { active=0; recharge=Cooldown(); }
+            } else if (recharge>0) {
+                recharge=Math.Max(0,recharge-dt);
+                if (recharge<.000001) recharge=0;
+            }
+            debrisClock+=dt*(Running(3) ? .15 : 1);
             if (travel>0) dock.y=trackY+travel*Math.Sin(clock*rate);
             boost=Math.Max(0,boost-dt*6); brake=Math.Max(0,brake-dt*7);
             if (stop) {
@@ -398,14 +524,14 @@ namespace OrbitSalvage
                 boost=Math.Min(1,mag);
                 double target=Math.Atan2(y,x);
                 facing+=Math.Atan2(Math.Sin(target-facing),Math.Cos(target-facing))*.17;
-                double thrust=(stop ? 555 : 846)*dt/Math.Max(1,mag);
+                double thrust=(stop ? 555 : 846)*(ship==2 ? 1.18 : 1)*(Running(1) ? 1.65 : 1)*dt/Math.Max(1,mag);
                 tug.vx+=x*thrust; tug.vy+=y*thrust;
             }
             shield=Math.Max(0,shield-dt); shake=Math.Max(0,shake-dt); pulse=Math.Max(0,pulse-dt);
             // Damped spring along the radial direction leaves transverse momentum for swings.
             if (hook!=null) {
                 double d=Math.Max(.01,Gap(tug,hook)), nx=(hook.x-tug.x)/d, ny=(hook.y-tug.y)/d;
-                if (d>248 || !Clear(tug,hook)) {
+                if (d>(ship==1 ? 300 : 248) || !Clear(tug,hook)) {
                     hook=null; nextPing=clock+.65; Message("TETHER SNAPPED",Red); Cue("snap");
                 } else {
                     double vel=(hook.vx-tug.vx)*nx+(hook.vy-tug.vy)*ny;
@@ -414,18 +540,19 @@ namespace OrbitSalvage
                     tug.vx+=nx*impulse*.19; tug.vy+=ny*impulse*.19;
                 }
             }
-            Move(tug,dt,stop ? 9.8 : 1.22,372);
+            double topSpeed=372*(ship==2 ? 1.18 : 1)*(Running(1) ? 1.45 : 1);
+            Move(tug,dt,stop ? (ship==2 ? 14.7 : 9.8) : 1.22,topSpeed);
             double closest=10000;
-            for (int i=0; i<mines; i++) {
-                double dx=tug.x-hazards[i].x, dy=tug.y-MineY(i), d=Dist(dx,dy);
+            for (int i=0; i<debrisCount; i++) {
+                double dx=tug.x-hazards[i].x, dy=tug.y-DebrisY(i), d=Dist(dx,dy);
                 closest=Math.Min(d,closest);
-                if (d<42 && shield<=0) { Hit(); tug.vx=245*dx/Math.Max(d,1); tug.vy=245*dy/Math.Max(d,1); }
+                if (d<42 && shield<=0 && !Running(0)) { Hit(); tug.vx=245*dx/Math.Max(d,1); tug.vy=245*dy/Math.Max(d,1); }
             }
             if (state!=Playing) return;
             // Use separate entry and exit radii to prevent chirps along the boundary.
-            if (closest>155) nearMine=false;
-            if (!nearMine && closest<122 && shield<=0) {
-                nearMine=true;
+            if (closest>155) nearDebris=false;
+            if (!nearDebris && closest<122 && shield<=0 && !Running(0)) {
+                nearDebris=true;
                 if (clock>=nextWarning) { Cue("warning"); nextWarning=clock+1.8; }
             }
             for (int i=0; i<total; i++) {
