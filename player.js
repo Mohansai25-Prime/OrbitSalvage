@@ -1,5 +1,5 @@
 "use strict";
-const assets = {"art":{"cover":"cover.webp","crate":"Assets/Resources/crate.png","dock":"Assets/Resources/dock.png","dot":"Assets/Resources/dot.png","emblem":"Assets/Resources/emblem.png","flare":"Assets/Resources/flare.png","halo":"Assets/Resources/halo.png","key":"Assets/Resources/key.png","medal":"Assets/Resources/medal.png","mine":"Assets/Resources/mine.png","orbit":"Assets/Resources/orbit.png","panel":"Assets/Resources/panel.png","sky":"sky.webp","target":"Assets/Resources/target.png","tug":"Assets/Resources/tug.png","white":"Assets/Resources/white.png","world0":"Assets/Resources/world0.png","world1":"Assets/Resources/world1.png","world2":"Assets/Resources/world2.png","world3":"Assets/Resources/world3.png"},"sfx":{"brake":"Assets/Resources/brake.wav?v=3","click":"Assets/Resources/click.wav?v=3","dock":"Assets/Resources/dock.wav?v=3","drop":"Assets/Resources/drop.wav?v=3","engine":"Assets/Resources/engine.wav?v=3","fail":"Assets/Resources/fail.wav?v=3","hit":"Assets/Resources/hit.wav?v=3","hook":"Assets/Resources/hook.wav?v=3","launch":"Assets/Resources/launch.wav?v=3","miss":"Assets/Resources/miss.wav?v=3","ready":"Assets/Resources/ready.wav?v=3","sling":"Assets/Resources/sling.wav?v=3","snap":"Assets/Resources/snap.wav?v=3","warning":"Assets/Resources/warning.wav?v=3","win":"Assets/Resources/win.wav?v=3"},"fonts":["Assets/Resources/SpaceGrotesk_700Bold.ttf","Assets/Resources/DMMono_400Regular.ttf","Assets/Resources/Montserrat_700Bold_Italic.ttf"],"music":"Assets/Resources/ion-drift.mp3"};
+const assets = {"art":{"cover":"cover.webp","crate":"Assets/Resources/crate.png","dock":"Assets/Resources/dock.png","dot":"Assets/Resources/dot.png","emblem":"Assets/Resources/emblem.png","flare":"Assets/Resources/flare.png","halo":"Assets/Resources/halo.png","key":"Assets/Resources/key.png","medal":"Assets/Resources/medal.png","debris0":"Assets/Resources/debris0.png","debris1":"Assets/Resources/debris1.png","debris2":"Assets/Resources/debris2.png","debris3":"Assets/Resources/debris3.png","rig1":"Assets/Resources/rig1.png","rig2":"Assets/Resources/rig2.png","rig3":"Assets/Resources/rig3.png","orbit":"Assets/Resources/orbit.png","panel":"Assets/Resources/panel.png","sky":"sky.webp","target":"Assets/Resources/target.png","tug":"Assets/Resources/tug.png","white":"Assets/Resources/white.png","world0":"Assets/Resources/world0.png","world1":"Assets/Resources/world1.png","world2":"Assets/Resources/world2.png","world3":"Assets/Resources/world3.png"},"sfx":{"brake":"Assets/Resources/brake.wav?v=3","click":"Assets/Resources/click.wav?v=3","dock":"Assets/Resources/dock.wav?v=3","drop":"Assets/Resources/drop.wav?v=3","engine":"Assets/Resources/engine.wav?v=3","fail":"Assets/Resources/fail.wav?v=3","hit":"Assets/Resources/hit.wav?v=3","hook":"Assets/Resources/hook.wav?v=3","launch":"Assets/Resources/launch.wav?v=3","miss":"Assets/Resources/miss.wav?v=3","ready":"Assets/Resources/ready.wav?v=3","sling":"Assets/Resources/sling.wav?v=3","snap":"Assets/Resources/snap.wav?v=3","warning":"Assets/Resources/warning.wav?v=3","win":"Assets/Resources/win.wav?v=3"},"fonts":["Assets/Resources/SpaceGrotesk_700Bold.ttf","Assets/Resources/DMMono_400Regular.ttf","Assets/Resources/Montserrat_700Bold_Italic.ttf"],"music":"Assets/Resources/ion-drift.mp3"};
 const canvas=document.querySelector("canvas"),ctx=canvas.getContext("2d",{alpha:false});
 let game,down=new Set(),braking=false,drag=false,px=-100,py=-100,previous=0;
 const palette=new Map(),art={},labels=[];
@@ -141,6 +141,13 @@ let screenId=-1;
 function render(){
  const st=game.status;
  if(screenId!==st.state){screenId=st.state;document.body.dataset.screen=String(screenId);fit();if(screenId!==1)braking=false;}
+ const button=byId("power");
+ if(st.state===1){
+  const caption=game.HasPower()?["Shield","Boost","Null","Stasis"][st.power]+(st.active>0?" ON":st.recharge>0?" "+Math.ceil(st.recharge)+"s":""):"Locked";
+  if(button.textContent!==caption)button.textContent=caption;
+  const ready=game.HasPower()&&!st.active&&!st.recharge?"yes":"no";
+  if(button.dataset.ready!==ready)button.dataset.ready=ready;
+ }
  const link=st.hook?'Release':'Tether';
  if(document.getElementById('magnet').textContent!==link)document.getElementById('magnet').textContent=link;
  labels.length=0;game.Render();
@@ -215,6 +222,7 @@ function binding(){
  const brakeBtn=document.getElementById("brake");
  brakeBtn.onpointerdown=e=>{brakeBtn.setPointerCapture(e.pointerId);braking=true};
  brakeBtn.onlostpointercapture=brakeBtn.onpointerup=brakeBtn.onpointercancel=()=>{braking=false};
+ byId("power").onclick=()=>game.Action("power");
  document.getElementById("magnet").onclick=()=>game.Toggle();
  document.getElementById("pause").onclick=()=>game.Action("back");
 
@@ -232,7 +240,11 @@ function binding(){
   if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space","Enter","ShiftLeft","ShiftRight"].includes(key))e.preventDefault();
   down.add(key);
   if(e.repeat)return;
-  let cmd={KeyR:"restart",KeyP:"back",Escape:"back",Space:"go",Enter:"go",NumpadEnter:"go"}[key];
+  if(game.status.state===7 && /^Digit[1-8]$/.test(key)){game.Equip(Number(key.at(-1))-1);return}
+  if(game.status.state===6 && (key==="ArrowRight"||key==="ArrowLeft")){
+   game.Action(key==="ArrowRight"?"next":"prev");return;
+  }
+  let cmd={KeyE:"power",KeyH:"hangar",KeyF:"guide",KeyR:"restart",KeyP:"back",Escape:"back",Space:"go",Enter:"go",NumpadEnter:"go"}[key];
   if(cmd)game.Action(cmd);
   if(game.status.state===5||game.status.state===0){
    if(key==="ArrowLeft"||key==="ArrowRight")game.Action(key==="ArrowRight"?"outer":"core");

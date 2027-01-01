@@ -34,7 +34,7 @@ class FlightTests : IBridge
         f=new Flight();f.Init(backend);
         Check(f.musicLevel==65 && f.sfxLevel==0,"persist volume including zero");
         f.SetVolume("sfx",110);Check(f.sfxLevel==100,"volume clamp");
-        f.Start(3);f.tug.x=f.hazards[0].x-100;f.tug.y=f.MineY(0);
+        f.Start(3);f.tug.x=f.hazards[0].x-100;f.tug.y=f.DebrisY(0);
         f.Tick(.1,0,false);f.Tick(.1,0,false);ExpectSounds("launch,warning");
         backend.records.Clear();
     }
@@ -202,11 +202,73 @@ class FlightTests : IBridge
         Check(f.state==Flight.Won && f.rating==3 && f.best[sector]>0,"three-star route");
     }
 
+    static Flight Pilot(int stars)
+    {
+        backend.records.Clear();
+        for (int i=0;i<Flight.Count;i++) backend.records["stars"+i]=Math.Max(0,Math.Min(3,stars-3*i));
+        var pilot=new Flight();pilot.Init(backend);
+        Check(pilot.TotalStars()==stars,"career total");
+        return pilot;
+    }
+    static void HangarChecks()
+    {
+        f=Pilot(0);f.Action("hangar");f.Equip(1);f.Equip(6);f.Render();
+        Check(f.ship==0 && !f.HasPower(),"fresh profile and locked equipment");
+        f.Action("back");f.Start(0);f.Action("power");
+        Check(f.active==0 && !f.underway,"power locked");
+        f.Bank(f.cargo[0]);
+        Check(f.gained==3 && f.unlocked=="Shield + Harpoon","multi-unlock");
+        f.Action("hangar");f.Equip(1);f.Equip(5);f.Action("back");
+        Check(f.state==Flight.Won && f.ship==1 && f.power==0,"return to result");
+        f.Action("restart");f.Bank(f.cargo[0]);
+        Check(f.TotalStars()==3 && f.gained==0 && f.unlocked=="","no duplicate rewards");
+        f=new Flight();f.Init(backend);f.Start(0);f.tug.x=657;f.tug.y=310;f.Toggle();
+        Check(f.ship==1 && f.hook!=null && f.LinkRange()==220,"saved long range");
+        f=Pilot(1);f.Start(3);f.Action("power");f.Hit();f.Tick(0,0,false);
+        Check(f.active>0 && f.lives==3 && f.Running(0),"shield protects hull");
+        f.Action("back");f.Action("guide");f.Action("prev");f.Render();
+        double left=f.active;
+        f.Advance(.1,1,0,false);f.Action("power");f.Action("restart");
+        Check(f.active==left && f.guidePage==2 && f.state==Flight.Guide,"guide pause");
+        f.Action("back");Check(f.state==Flight.Paused,"back to pause");f.Action("go");
+        f.Action("audio");f.Advance(.1,1,0,false);f.Action("power");f.Action("audio");
+        Check(f.active==left,"mixer freezes ability");
+        f.Start(0);f.Action("power");
+        for (int i=0;i<360;i++) f.Tick(0,0,true);
+        Check(f.active==0 && f.recharge==10,"cooldown starts on expiry");
+        f.Action("power");Check(f.active==0,"no stacking");
+        f.Action("back");f.Advance(.1,0,0,false);f.Action("back");Check(f.recharge==10,"cooldown paused");
+        for (int i=0;i<1200;i++) f.Tick(0,0,true);
+        Check(f.PowerStatus()=="READY","power recharges");
+        f.Action("power");f.Action("restart");Check(f.active==0 && f.recharge==0,"reset power");
+        f=Pilot(10);f.Start(0);f.Tick(1,0,false);double baseSpeed=f.tug.vx;
+        f.Action("home");f.Action("hangar");f.Equip(2);f.Equip(5);f.Start(0);f.Tick(1,0,false);
+        Check(f.tug.vx>baseSpeed*1.15,"Kestrel throttle");
+        f.Start(0);f.Action("power");f.Tick(1,0,false);Check(f.tug.vx>baseSpeed*1.85,"boost");
+        f=Pilot(14);f.Action("hangar");f.Equip(6);f.Start(8);f.Action("power");
+        Body b=new Body(f.windX,340);
+        f.Move(b,Flight.Step,1,372);Check(b.vx==0 && b.vy==0,"null field");
+        f=Pilot(18);f.Action("hangar");f.Equip(3);f.Start(4);
+        Check(f.armor==1,"armed");f.Hit();Check(f.armor==0 && f.lives==3,"plate consumed");
+        f.shield=0;f.Hit();Check(f.lives==2,"armor once per run");
+        f=Pilot(24);f.Action("hangar");f.Equip(7);f.Start(11);
+        f.clock=3;Check(!f.DockOpen(),"dock closed before stasis");
+        f.Action("power");f.Tick(0,0,false);
+        Check(f.DockOpen() && f.debrisClock<Flight.Step*.16,"stasis");
+        f=new Flight();f.Init(backend);Check(f.power==3,"power saved");
+        f=Pilot(30);Check(f.Cooldown()==7 && f.NextReward()=="Prism trail at 36 stars","faster recharge");
+        f=Pilot(36);Check(f.NextReward()=="All rewards unlocked","full collection");
+        f.Action("hangar");f.Render();f.Start(11);f.Render();
+        backend.records.Clear();backend.cues.Clear();
+        Console.WriteLine("Hangar, unlocks, equipment, pause and recharge checks passed.");
+    }
+
     static void Main()
     {
         MixerChecks();
         AudioChecks();
         RimChecks();
+        HangarChecks();
         f=new Flight();f.Init(backend);f.Render();
         f.Action("map");f.Render();f.Action("guide");f.Render();f.Action("go");
         f.Toggle(); Check(f.hook==null,"out of range");f.Advance(.1,1,0,false);
