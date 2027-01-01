@@ -169,6 +169,7 @@ namespace OrbitSalvage
             if (music>0) musicLevel=Math.Min(100,music-1);
             if (effects>0) sfxLevel=Math.Min(100,effects-1);
             for (int i = 0; i < Count; i++) {
+                if (lessons[i]!="") hiddenTips[i]=io.Read(TipKey(i))==1 ? 1 : 0;
                 best[i] = io.Read("time" + i);
                 stars[i] = Math.Max(0,Math.Min(3,io.Read("stars" + i)));
             }
@@ -232,19 +233,59 @@ namespace OrbitSalvage
             Debris(x,y,dy);
             hazards[debrisCount-1].sweep=dx;
         }
+        // Keys name the mechanic, so changing the sector order won't reset preferences.
+        // Sectors 6 and 12 combine skills already taught in the previous missions.
+        public string[] lessons = {
+            "tether", "gravity", "aurora", "debris", "orbit", "",
+            "scanner", "rail", "downdraft", "timed", "updraft", "",
+            "harpoon", "boostScan", "shear", "stasis", "laser", "warden"
+        };
+        public int[] hiddenTips = new int[Count];
+        public bool hideTip = false, reviewing = false;
+        public bool HasLesson() { return lessons[sector]!=""; }
+        public string TipKey(int i) { return "tutorial."+lessons[i]; }
+        public bool CanSwap() { return sector>Rift && !underway; }
+        public bool Loan() { return sector>=Rift && TotalStars()<Math.Max(shipCost[rig],powerCost[power]); }
+        public void ShowTip(bool review)
+        {
+            reviewing=review;
+            hideTip=hiddenTips[sector]==1;
+            state=Briefing;
+        }
+        public void TipAction(string cmd)
+        {
+            if (cmd=="hideTip") {
+                hideTip=!hideTip;
+            } else if (cmd=="go") {
+                int choice=hideTip ? 1 : 0;
+                if (hiddenTips[sector]!=choice) {
+                    hiddenTips[sector]=choice;
+                    io.Store(TipKey(sector),choice);
+                }
+                state=reviewing ? Paused : Playing;
+                if (!reviewing) { Cue("launch");return; }
+            } else if (cmd=="map" || cmd=="back") {
+                if (reviewing) state=Paused;
+                else { state=Map;LoadEquipment(); }
+            } else if ((cmd=="swap" || cmd=="left" || cmd=="right") && CanSwap()) {
+                int pick=rig;
+                do { pick=(pick+(cmd=="left" ? 3 : 1))%4; } while (pick!=fleet[sector-Rift] && shipCost[pick]>TotalStars());
+                ship=rig=pick;
+                armor=ship==3 ? 1 : 0;
+            } else return;
+            Cue("click");
+        }
+
         public void Start(int index)
         {
             if (index<0 || index>=Count) return;
             sector=index; mapFirst=index-index%PageSize;
-            LoadEquipment();
-            if (index>=Rift) {
-                rig=fleet[index-Rift];
-                state=Briefing; Cue("click"); return;
-            }
-            Launch();
+            if (index>=Rift) rig=fleet[index-Rift];
+            Launch(true);
         }
-        public void Launch()
+        public void Launch(bool introduce=false)
         {
+            reviewing=hideTip=false;
             // Mission gear is temporary. Only the Hangar writes saved equipment.
             if (sector>=Rift) { ship=rig; power=modules[sector-Rift]; }
             else LoadEquipment();
@@ -359,7 +400,8 @@ namespace OrbitSalvage
                     Orbit(0,110,1.53,1.3); Orbit(1,113,-1.64,2.8); break;
             }
             trackY = dock.y;
-            Cue("launch");
+            if (introduce && HasLesson() && hiddenTips[sector]==0) ShowTip(false);
+            else Cue("launch");
         }
 
         // Button commands come from both the Unity input adapter and pointer hit tests.
@@ -378,14 +420,9 @@ namespace OrbitSalvage
                 return;
             }
             if (audioOpen) return;
-            if (state==Briefing) {
-                if (cmd=="go") { Launch(); return; }
-                if ((cmd=="swap" || cmd=="left" || cmd=="right") && sector!=Rift) {
-                    int pick=rig;
-                    do { pick=(pick+(cmd=="left" ? 3 : 1))%4; } while (pick!=fleet[sector-Rift] && shipCost[pick]>TotalStars());
-                    rig=pick;
-                } else if (cmd=="map" || cmd=="back") state=Map;
-                Cue("click");return;
+            if (state==Briefing) { TipAction(cmd);return; }
+            if (cmd=="lesson" && state==Paused && HasLesson()) {
+                ShowTip(true);Cue("click");return;
             }
             if (cmd=="power") { Activate(); return; }
             if (cmd=="hangar" && (state==Home || state==Map || state==Won || state==Lost)) {
@@ -679,6 +716,7 @@ namespace OrbitSalvage
 
         public void Tick(double x, double y, bool stop)
         {
+            if (state!=Playing || audioOpen) return;
             double dt=Step;
             double mag=Dist(x,y);
             if (mag>.02) underway=true;

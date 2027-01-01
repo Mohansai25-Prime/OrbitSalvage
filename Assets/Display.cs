@@ -338,60 +338,214 @@ namespace OrbitSalvage
         }
 
         public string[] trials = { "RANGE LOCK", "BOOST SCAN", "ION CURRENT", "STASIS DOCK", "LASER WALL", "BOSS FIGHT" };
-        public string[] goals = { "Catch the crates at long range", "Power the scanner", "Break through the current",
-            "Unlock the moving dock", "Cross the laser wall", "Crack three armor plates" };
-        public string[] stepOne = { "Brake as the cyan link appears. If the ring turns red, back away.",
-            "Swing each crate through the violet ring while Overdrive is on.",
-            "Fly out below the updraft. Grab a crate on the far side.",
-            "Scan each crate before approaching the dock.",
-            "Start close to the laser. Shield, cross, grab a crate and return.",
-            "Use the gold cores as weapons. Each hit breaks one plate." };
-        public string[] stepTwo = { "Link all three from a distance, one at a time. Tow each home.",
-            "Brake after the scan and aim for the moving dock.",
-            "Use Null field to tow it back. The blue lane breaks bare links.",
-            "Trigger Stasis on approach. The dock stays open for four seconds.",
-            "Scan on the way home, then time your run for the open dock.",
-            "Sling a core into the boss or tow it in with Shield active." };
-        public string[] tactics = { "Shield lets you cut across the orbiting debris for three seconds.",
-            "Each delivery recharges Overdrive. Save it for the next scan.",
-            "Null field lasts five seconds. Deliver to recharge it instantly.",
-            "Stasis also slows debris. A delivery restores your power.",
-            "A delivery recharges Shield. Use it for the next crossing.",
-            "Dodge the dashed lines. Each broken plate adds another beam." };
+        public string[] tipTitle = {
+            "Magnetic tether",
+            "Planetary gravity",
+            "Solar currents",
+            "Drifting debris",
+            "Orbiting debris",
+            "",
+            "Cargo scanner",
+            "Moving dock",
+            "Solar downdraft",
+            "Timed dock",
+            "Solar updraft",
+            "",
+            "Long-range tether",
+            "Boost scanner",
+            "Ion shear",
+            "Stasis dock",
+            "Laser wall",
+            "Break the armor"
+        };
+        public string[] tipLine1 = {
+            "Steer toward a gold crate with WASD or hold to fly.",
+            "Planets pull your ship and cargo toward them.",
+            "The glowing edges push your ship and cargo inward.",
+            "Orange dots trace the path of each moving obstacle.",
+            "Some obstacles circle a planet along the dotted orbit.",
+            "",
+            "The dock only accepts scanned crates.",
+            "The dock travels up and down the dotted rail.",
+            "The blue lane pushes your ship and cargo downward.",
+            "Scan your crate first. The dock opens in short bursts.",
+            "This blue lane pushes your ship and cargo upward.",
+            "",
+            "The Harpoon can only catch parked crates from afar.",
+            "This scanner only works during Overdrive.",
+            "The blue current knocks cargo off your tether.",
+            "Scan the crate and follow the moving dock.",
+            "Shield blocks the laser for three seconds.",
+            "Sling a core at the Warden or tow it in with Shield."
+        };
+        public string[] tipLine2 = {
+            "When the link turns cyan, press Space or tap Tether.",
+            "Swing wide to keep the tether clear of the planet.",
+            "A gold ring fills as you fly along the edge.",
+            "A hit breaks your tether and costs a hull point.",
+            "Watch the trail to see which way they move.",
+            "",
+            "Tow each crate through the violet ring.",
+            "Aim just ahead of it so the crate catches up.",
+            "Enter near the top and steer up as you cross.",
+            "Watch the outer marks count down to the next change.",
+            "Enter low and steer down until the crate clears it.",
+            "",
+            "Brake when the link turns cyan. Back up if it turns red.",
+            "Activate it just before the crate enters the violet ring.",
+            "Use Null field before the crate enters the lane.",
+            "Activate Stasis nearby to slow debris and open the dock.",
+            "Activate it near the wall, grab a crate and cross back.",
+            "Dodge the dashed lines before the lasers fire."
+        };
+        public string[] tipLine3 = {
+            "Tow the crate into the blue dock to deliver it.",
+            "Hold Shift or Brake to slow down before a turn.",
+            "Turn toward the center before it fills to keep your speed.",
+            "Wait for debris to pass, then cross behind it.",
+            "Follow behind them and swing your cargo clear.",
+            "",
+            "A cyan check means it’s ready for delivery.",
+            "Brake near the ring to match its speed.",
+            "Keep pulling until the crate clears the lane.",
+            "Deliver while the ring is cyan and reads OPEN.",
+            "Scan the crate before you meet the moving dock.",
+            "",
+            "Use Shield to pass through debris with your cargo.",
+            "Brake after the scan. Delivery restores Overdrive.",
+            "You have five seconds to cross. Deliver to recharge.",
+            "Deliver within four seconds to recharge Stasis.",
+            "Scan the crate and deliver while the dock is open.",
+            "Each hit adds a beam. Break all three plates to win."
+        };
+        // A small animated demonstration shared by the web dialog and Unity.
+        public void TipArt(double x,double y)
+        {
+            double wave=Math.Sin(age*1.8), t=(age*.32)%1;
+            double v=36*wave;
+            Pic("halo",x,y,320,138,0,Blue,.21);
+            if (sector==0 || sector==12) {
+                double reach=sector==0 ? 91 : 164;
+                double u=x-reach*.5+12*wave;
+                Pic("target",u+reach,y,71,71,age*.5,Aqua);
+                Beam(u,y,u+reach,y,7,Gold,.23);
+                Beam(u,y,u+reach,y,2,Gold,1);
+                for (int i=0;i<4;i++) Pic("dot",u+reach*((age*.6+i*.25)%1),y,5,5,0,White);
+                Pic("crate",u+reach,y,43,43,.13*wave);
+                ShipArt(sector==12 ? 1 : ship,u,y,89,Math.PI);
+            } else if (sector==1 || sector==4) {
+                double a=age*1.3;
+                for (int i=0;i<36;i++) {
+                    double p=i*Math.PI/18;
+                    Pic("dot",x+104*Math.Cos(p),y+46*Math.Sin(p),3,3,0,sector==1 ? Aqua : Gold,.8);
+                }
+                if (Math.Sin(a)<0) Flyby(x,y,a);
+                Pic("world"+(sector==1 ? 1 : 2),x,y,109,109);
+                if (Math.Sin(a)>=0) Flyby(x,y,a);
+            } else if (sector==2) {
+                Pic("filament",x,y-34+6*wave,330,63,0,Aqua,.9);
+                Pic("filament",x,y-32,294,83,Math.PI,Gold,.5+.45*wave);
+                ShipArt(ship,x,y+10-wave*7,76,.22*wave);
+                for (int i=0;i<20;i++) {
+                    double p=i*Math.PI/10;
+                    Pic("white",x+41*Math.Sin(p),y+10-wave*7-41*Math.Cos(p),8,3,p,Gold,i<10+9*wave ? 1 : .18);
+                }
+            } else if (sector==3) {
+                for (int i=-10;i<=10;i++) Pic("dot",x+i*11,y-i*3,3,3,0,Gold,.87);
+                HazardArt(0,x+103*wave,y-30*wave,67,age*.46,false);
+                HazardArt(2,x-87*wave,y+34*wave,48,-age*.43,false);
+            } else if (sector==6 || sector==13) {
+                Pic("halo",x,y,200,137,0,Violet,.51);
+                Pic("orbit",x,y,112,112,age*.4,Violet);
+                Pic("target",x,y,95,95,-age*.6,Violet);
+                Tile(x,y+31*wave,76,2,Violet);
+                Pic("crate",x+84*wave,y,42,42,.15*wave);
+                if (sector==13) PowerIcon(1,x-127,y,18);
+                if (Math.Abs(wave)<.47) Pic("orbit",x+84*wave,y,71,71,age,Aqua);
+            } else if (sector==7 || sector==9 || sector==15) {
+                double cy=sector==7 ? y+.62*v : y;
+                if (sector==7) {
+                    for (int i=-6;i<=6;i++) Pic("dot",x,y+9*i,4,4,0,Aqua);
+                }
+                bool open=sector!=9 || wave>-.24;
+                Pic("dock",x,cy,sector==7 ? 116 : 145,sector==7 ? 116 : 145,-age*.22,White,open ? 1 : .4);
+                Pic("target",x,cy,86,86,age*.4,open ? Aqua : Gold);
+                if (sector==15) PowerIcon(3,x,cy,19);
+                else if (!open) Tile(x,cy,41,4,Gold);
+                else Pic("crate",x-90+54*wave,cy,38,38);
+            } else if (sector==8 || sector==10 || sector==14) {
+                double dir=sector==8 ? 1 : -1;
+                for (int i=-1;i<=1;i+=2)
+                    Pic("filament",x+i*48,y+i*wave*7,154,55,Math.PI*i*.5,Aqua,.9);
+                for (int k=0;k<4;k++) {
+                    double z=(t*3+k*.25)%1, yy=y+dir*(z-.5)*100;
+                    for (int i=-1;i<=1;i+=2) Beam(x+i*16,yy-dir*9,x,yy,3,Blue,Math.Sin(z*Math.PI));
+                }
+                if (sector==14) PowerIcon(2,x-100,y,25);
+                else Pic("crate",x+77*wave,y+dir*32*wave,39,39,.17*wave);
+            } else if (sector==16) {
+                Tile(x,y,20,110,Red,.18);Tile(x,y,4,112,Red);
+                Pic("halo",x+v*2,y,139,133,0,Aqua,.63);
+                Pic("orbit",x+v*2,y,93,93,age,Aqua);
+                ShipArt(rig,x+v*2,y,75,0);
+            } else if (sector==Boss) {
+                double dy=26*wave;
+                for (int i=0;i<12;i++) Tile(x-128+i*15,y,10,2,Red);
+                Pic("halo",x+65,y,176,141,0,Red,.65);
+                Pic("warden",x+65,y,119,119,age*.3);
+                Pic("crate",x-113+134*t,y+dy,36,36,age);
+                Pic("orbit",x-113+134*t,y+dy,53,53,age,Gold);
+            }
+        }
+        public void Flyby(double x,double y,double a)
+        {
+            double u=x+104*Math.Cos(a),v=y+46*Math.Sin(a);
+            if (sector==4) HazardArt(0,u,v,45,age*.6,false);
+            else ShipArt(ship,u,v,53,Math.Atan2(46*Math.Cos(a),-104*Math.Sin(a)));
+        }
+
         public void BriefingPage()
         {
-            Brand(); Mini("SECTOR MAP","map",1130,49,162);
-            int n=sector-Rift, mod=modules[n], score=TotalStars();
-            string tint=PowerColor(mod);
-            bool loan=score<shipCost[rig] || score<powerCost[mod];
-            Txt("THE RIFT    /    SECTOR "+(sector+1)+"    /    "+trials[n],76,136,18,Gold,1);
-            Txt(titles[sector],70,202,66,White,2);
-            Txt(goals[n],77,286,32,tint);
-            Txt(stepOne[n],78,345,21);
-            Txt(stepTwo[n],78,386,21);
-            Txt(tactics[n],78,443,21,Soft);
-            Txt("SPACE   Tether or release      E   "+powers[mod]+"      SHIFT   Brake",79,518,17,Aqua,1);
-            Button(sector==Boss ? "Face the Warden" : "Launch mission","go",221,617,288,true);
-            Txt("ENTER    /    PAR "+times[sector]+"s",401,618,17,Soft,1);
-            Tile(1014,384,392,548,Dim,1,"panel");
-            Tile(1014,384,388,544,"09182D",1,"panel");
-            Txt(loan ? "MISSION LOAN" : "MISSION GEAR",1014,154,17,Gold,1,1);
-            Pic("halo",1014,304,360,328,0,sector==Boss ? Red : tint,.53);
-            Pic("orbit",1014,303,254,254,age*.16,tint,.67);
-            if (sector==Boss) Pic("warden",1014,304,238,238,age*.2);
-            else ShipArt(rig,1014,303+Math.Sin(age*2)*4,281,-.33);
-            PowerIcon(mod,887,473,23);
-            Txt(ships[rig]+"  +  "+powers[mod],930,473,21,tint);
-            if (sector!=Rift) Mini("<   CHANGE SHIP   >","swap",1014,534,232);
-            else Txt("Harpoon required",1014,534,19,White,0,1);
-            Txt(loan ? "Borrow locked gear for this flight." : "Your Hangar settings stay saved.",1014,586,18,Soft,0,1);
-            Txt(rig==3 ? "Armor blocks your first hit." : (rig==1 ? "35% more reach." : (rig==2 ? "18% faster with stronger brakes." : "Balanced handling.")),1014,615,18,Soft,0,1);
+            bool gear=sector>=Rift;
+            double dy=gear ? -34 : 0;
+            double h=gear ? 596 : 528;
+            Tile(640,360,790,h+3,"365671",1,"panel");
+            Tile(640,360,786,h,"09182D",1,"panel");
+            Txt("SECTOR "+Digit(sector+1)+"    /    "+titles[sector],302,145+dy,18,Aqua,1);
+            Mini(reviewing ? "BACK" : "MAP","back",925,145+dy,98);
+            TipArt(640,241+dy);
+            Txt(tipTitle[sector],640,339+dy,38,White,0,1);
+            Txt(tipLine1[sector],640,397+dy,22,White,0,1);
+            Txt(tipLine2[sector],640,428+dy,22,White,0,1);
+            Txt(tipLine3[sector],640,459+dy,22,Soft,0,1);
+            if (gear) {
+                Txt(GearLine(),303,485,19,Aqua);
+                if (CanSwap()) Mini("CHANGE SHIP","swap",888,485,175);
+                Txt("Press E or tap your power to activate it.",640,525,17,Soft,0,1);
+            }
+            double row=gear ? 595 : 553;
+            Tile(640,row-52,675,1,Dim);
+            bool over=Over(495,row,397,70);
+            if (over) hover="hideTip";
+            Tile(321,row,32,32,over || hideTip ? Aqua : Soft,1,"key");
+            Tile(321,row,28,28,hideTip ? Aqua : Ink,1,"key");
+            if (hideTip) {
+                Beam(312,row,319,row+7,4,Ink,1);
+                Beam(318,row+7,330,row-7,4,Ink,1);
+            }
+            Txt("Don't show this again",353,row,21,over ? Aqua : White);
+            Button(reviewing ? "Done" : "Start level","go",856,row,238,true);
+        }
+        public string GearLine()
+        {
+            return ships[rig]+"  +  "+powers[power]+(Loan() ? "   (on loan)" : "");
         }
 
         public void ResultPage()
         {
             Brand(); Mini(muted ? "AUDIO  OFF" : "AUDIO  MIX","audio",1162,49,144);
             bool success=state==Won, paused=state==Paused;
+            if (paused && HasLesson()) Mini(sector>=Rift && !underway ? "T   SHIP & TIP" : "T   FLIGHT TIP","lesson",764,49,198);
             if (paused) Mini("F   HOW TO FLY","guide",972,49,176);
             else Mini("H   HANGAR","hangar",972,49,176);
             Txt("SECTOR "+Digit(sector+1)+"    /    "+titles[sector],640,142,21,Aqua,1,1);
@@ -763,7 +917,7 @@ namespace OrbitSalvage
             } else if (scanner!=null && hook!=null) Txt(hook.scanned ? "SCAN   /   READY" : "SCAN   /   REQUIRED",1217,694,16,hook.scanned ? Aqua : Violet,1,2);
             else Txt(hook==null ? "MAGNET   /   READY" : "MAGNET   /   LINKED",1217,694,16,Aqua,1,2);
         }
-        public void Render()
+        public void Render(bool webDialog=false)
         {
             hover=""; focus=selection=-1;
             if (state==Home) { Menu(); return; }
@@ -775,7 +929,9 @@ namespace OrbitSalvage
             if (state==Playing) { Arena(); HUD(); }
             else {
                 Tile(640,360,1280,720,Ink,.42);
-                if (state==Briefing) BriefingPage();
+                if (state==Briefing) {
+                    if (!webDialog) BriefingPage();
+                }
                 else if (state==Map) MapPage();
                 else if (state==Guide) GuidePage();
                 else if (state==Hangar) HangarPage();

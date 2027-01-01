@@ -99,6 +99,7 @@ namespace OrbitSalvage
             }
             if (Input.GetKeyDown(KeyCode.M)) game.Action("mute");
             if (Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)) game.Action("back");
+            else if (Input.GetKeyDown(KeyCode.T)) game.Action(game.state==Flight.Briefing ? "hideTip" : "lesson");
             else if (Input.GetKeyDown(KeyCode.E)) game.Action("power");
             else if (Input.GetKeyDown(KeyCode.H)) game.Action("hangar");
             else if (Input.GetKeyDown(KeyCode.F)) game.Action("guide");
