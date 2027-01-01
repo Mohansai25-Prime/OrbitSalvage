@@ -65,7 +65,11 @@ A triple beep warns when debris gets close. Watch for orange dotted paths and fl
 
 ## The 18 sectors
 
-**Watch the flight paths.** Orange dots mark patrols and orbits. Some debris circles clockwise while other pieces move in the opposite direction. Blue arrows at the edge mark a return current. You can skim it for a turn, but after 0.65 seconds it slows you down and pushes you inward. Loose crates feel it too. Cut back toward the center to shake it off.
+**Learn to steer.** The first two sectors have calm edges. Planetary pull is lightest in Core and increases in the Outer Rim and The Rift. Orange dots mark the paths of moving debris.
+
+**Watch the aurora.** From sector 3, ribbons of light and drifting sparks mark the solar return current. When you fly close, the ribbons turn gold and a ring fills around your tug. Turn inward before it fills to avoid slowing down. The current pushes both the tug and loose cargo away from the edge without damaging the hull. You have a full second in Core, 0.85 seconds in the Outer Rim and 0.75 seconds in The Rift.
+
+[![The solar current turning gold as a tug approaches the edge of Twin wells](current.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
 
 **Core (01–06)** starts with a single crate and builds up to a run between three gravity wells. Unprotected impacts with debris or hard landings on planets break the tether and cost one hull point. Each sector awards one star for delivery, one for finishing at or under par and one for keeping all three hull points. Going over par never ends a run.
 

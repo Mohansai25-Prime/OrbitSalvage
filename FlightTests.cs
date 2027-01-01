@@ -69,7 +69,9 @@ class FlightTests : IBridge
         backend.records.Clear();
         Console.WriteLine("Audio checks passed.");
     }
+    int filaments=0;
     public void Draw(string s,double x,double y,double w,double h,double a,string t,double opacity){
+        if (s=="filament") filaments++;
         Check(!double.IsNaN(x+y+w+h+a+opacity) && w>0 && h>0 && opacity<=1, "finite draw");
     }
     public void Label(string t,double x,double y,int s,int font,string col,int align){}
@@ -113,7 +115,23 @@ class FlightTests : IBridge
         }
         Check(f.state==Flight.Won && f.shots==3,"boss destroyed");
         f.Action("go");Check(f.ship==0 && f.TotalStars()==3,"return loaner");
-        f.Start(0);
+        for (int i=0;i<Flight.Count;i++) {
+            f.Start(i);
+            if (f.state==Flight.Briefing) f.Action("go");
+            backend.filaments=0; f.Render();
+            Check((backend.filaments>0)==(i>=2),"visible current from sector three");
+            Body atEdge=new Body(640,126);
+            for (int k=0;k<240;k++) f.ReturnCurrent(atEdge,Flight.Step);
+            if (i<2) Check(atEdge.exposure==0 && atEdge.vy==0,"no current in training");
+            else Check(atEdge.vy>0,"inward current after training");
+            // Isolate the same gravity well and measure acceleration in each chapter.
+            f.planets=0;f.wind=0;f.Well(640,356,80,0);
+            b=new Body(800,356);
+            f.Move(b,Flight.Step,0,372);
+            double scale=i<6 ? .7 : (i<12 ? .8 : .85);
+            Check(Math.Abs(b.vx+510*scale/4.08*Flight.Step)<1e-7,"chapter gravity");
+        }
+        f.Start(2);
         for(int i=0;i<4;i++) {
             int dx=i==0 ? 1 : (i==1 ? -1 : 0), dy=i==2 ? 1 : (i==3 ? -1 : 0);
             b=new Body(640+585*dx,361+228*dy);
@@ -121,11 +139,11 @@ class FlightTests : IBridge
             for (int k=0;k<130;k++) f.ReturnCurrent(b,Flight.Step);
             Check(b.vx*dx+b.vy*dy<0,"flow turns inward");
         }
-        f.tug.x=180;f.tug.y=120;
-        for (int i=0;i<168;i++) f.Tick(1,-1,false);
+        f.tug.x=365;f.tug.y=120;
+        for (int i=0;i<200;i++) f.Tick(1,-1,false);
         Check(f.tug.y>180 && f.lives==3,"edge shortcut interrupted without impact");
         backend.records.Clear();backend.cues.Clear();
-        Console.WriteLine("Rift missions, Warden and return current checks passed.");
+        Console.WriteLine("Rift missions, Warden, chapter gravity and solar current checks passed.");
     }
 
     static void RimChecks()
@@ -191,9 +209,10 @@ class FlightTests : IBridge
             new int[]{589,184, Link,0, 623,185, Dock,0, 268,497, 577,550, Hold,146, Link,1,
                       Hold,69, 490,595, 252,492, Dock,0},
             // 5
-            new int[]{1025,522, 945,220, Link,2, 948,205, Dock,0, 901,231, 676,320, 454,460,
-                      Link,0, 251,411, 500,481, 731,305, 944,267, Dock,0, 999,143, 660,347,
-                      439,473, Link,1, 457,474, 567,591, 732,311, 939,278, Dock,0},
+            new int[]{1025,522, 945,220, Link,2, 948,205, 847,173, Dock,0, 901,231, 676,320,
+                      454,460, 406,589, Link,0, 251,411, 500,481, Hold,127, 731,305, 944,267,
+                      Dock,0, 999,143, 660,347, 439,473, Link,1, 457,474, 567,591, Hold,165,
+                      732,311, 939,278, Dock,0},
             // 6
             new int[]{Link,2, Dock,0, 666,352, 862,190, Hold,45, Link,0, 857,171, 620,343,
                       Hold,79, Dock,0, 657,435, 887,546, Link,1, 873,541, 652,347, Dock,0},
@@ -203,44 +222,46 @@ class FlightTests : IBridge
                       652,436, Scan,0, Dock,0},
             // 8
             new int[]{833,439, Link,2, 733,427, Hold,149, Hold,160, Dock,0, 852,486, 499,547,
-                      Link,1, 227,591, 500,559, 590,277, 767,595, Dock,0, 928,135, Hold,186,
-                      1032,516, 586,292, Link,0, 737,125, 857,165, 813,420, 933,131, Dock,0},
+                      Link,1, Hold,136, 350,595, 500,559, 590,277, 767,595, Dock,0, 928,135,
+                      Hold,186, 1032,516, 559,162, Link,0, 737,125, 857,165, 813,420, 933,131,
+                      Dock,0},
             // 9
-            new int[]{465,184, 738,226, Link,2, 545,322, 424,210, Dock,0, 443,283, 711,173,
+            new int[]{465,184, 738,226, Link,2, 545,322, 424,210, Dock,0, 313,256, 711,173,
                       706,125, 703,125, 795,173, Hold,39, Hold,113, Hold,164, Hold,114, Hold,51,
-                      947,128, Link,0, Hold,141, Hold,31, 869,477, 794,124, 520,168, 352,222,
-                      Hold,156, Hold,89, Hold,128, Hold,14, Dock,0, 247,567, 651,405, 555,574,
-                      Link,1, 390,556, Hold,135, 498,223, 502,578, 208,530, Dock,0},
+                      947,128, Link,0, Hold,141, Hold,31, 869,477, 794,124, 591,229, 520,168,
+                      352,222, Hold,156, Hold,89, Hold,128, Hold,14, Dock,0, 247,567, 651,405,
+                      555,574, Link,1, 549,505, 390,556, Hold,135, 498,223, 502,578, 208,530,
+                      Dock,0},
             // 10
             new int[]{928,474, 649,260, Link,2, Scan,0, Dock,0, 638,502, 390,532, Link,1,
                       490,534, Hold,36, Hold,162, Scan,0, Dock,0, 698,392, Hold,80, 522,140,
                       Hold,57, Link,0, 559,142, Scan,0, Dock,0},
             // 11
             new int[]{531,191, 677,413, Link,2, Scan,0, Hold,79, Hold,156, Dock,0, 486,340,
-                      874,125, 863,137, Hold,20, Link,0, 1021,383, 864,301, Scan,0, 365,285,
-                      Dock,0, Hold,165, 488,353, 799,595, Link,1, 958,465, 793,563, Scan,0,
-                      Dock,0},
+                      874,125, 863,137, Hold,20, Link,0, 1010,243, 865,128, 864,301, Scan,0,
+                      365,285, Dock,0, Hold,165, 488,353, 799,595, Link,1, 958,465, 793,563,
+                      Scan,0, Dock,0},
             // 12
             new int[]{836,352, Hold,80, Hold,53, Link,3, Scan,0, 885,350, Dock,0, 850,354,
                       675,348, Link,2, Scan,0, 896,354, Dock,0, 1126,391, 835,349, 438,190,
                       403,126, 406,125, Hold,37, Hold,65, Link,0, 166,356, 363,366, Scan,0,
-                      637,506, 896,352, Dock,0, 865,353, 650,347, 454,543, Link,1, 482,531,
+                      637,506, 896,352, Dock,0, 865,353, 650,347, 423,484, Link,1, 482,531,
                       Scan,0, Hold,70, 885,350, 975,200, Dock,0},
             // 13
             new int[]{370,484, Link,2, Power,0, 382,483, Dock,0, 367,140, 738,293, Link,0,
-                      761,205, 395,180, Dock,0, Hold,91, 356,423, 707,575, Link,1, Power,0,
-                      754,347, 712,593, 329,520, Dock,0},
+                      761,205, 395,180, Dock,0, Hold,91, 356,423, Hold,103, 707,575, Link,1,
+                      Power,0, 754,347, 712,593, 329,520, Dock,0},
             // 14
             new int[]{931,331, Link,2, Power,0, Hold,110, Hold,22, Scan,0, Dock,0, 775,360,
                       586,190, 452,121, Link,0, 307,185, 165,474, 474,585, 518,206, 617,252,
                       Power,0, Scan,0, Dock,0, 965,275, 743,357, 525,530, Link,1, 489,518,
-                      Power,0, Scan,0, Dock,0},
+                      Power,0, Scan,0, Hold,73, Dock,0},
             // 15
             new int[]{456,125, Hold,92, Link,2, Power,0, 497,277, Hold,145, Dock,0, 277,128,
-                      319,231, 668,125, 627,151, 868,591, 906,532, Hold,31, Hold,111, Link,0,
-                      1083,125, Hold,163, Hold,129, Power,0, 936,453, 444,125, 337,125, Hold,20,
-                      Dock,0, 216,584, 184,595, 246,591, 199,464, 200,270, 727,212, 724,455,
-                      Link,1, 757,422, Hold,92, Power,0, 381,589, Hold,13, Dock,0},
+                      319,231, 668,125, 627,151, 812,566, 868,591, 906,532, Hold,31, Hold,111,
+                      Link,0, 1083,125, Hold,163, Hold,129, Power,0, 936,453, 444,125, 337,125,
+                      Hold,20, Dock,0, 216,584, 184,595, 214,432, 309,318, 200,270, 727,212,
+                      724,455, Link,1, 757,422, Hold,92, Power,0, 381,589, Hold,13, Dock,0},
             // 16
             new int[]{778,362, Link,2, Scan,0, Power,0, 999,570, Dock,0, 1021,545, 742,360,
                       544,148, Hold,51, Link,0, 473,209, Scan,0, Power,0, Dock,0, 1100,508,

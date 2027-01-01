@@ -18,6 +18,10 @@ class Body {
         let trackY = 0, travel = 0, rate = 0;
         let windX = 0, wind = 0, openFor = 0, closedFor = 0, nextAdvice = 0;
         let WindRadius = 90;
+        let FirstCurrent = 2;
+        function GravityScale() { return sector<PageSize ? .70 : (sector<Rift ? .80 : .85); }
+        function HasCurrent() { return sector>=FirstCurrent; }
+        function GraceTime() { return sector<PageSize ? 1.0 : (sector<Rift ? .85 : .75); }
         let Step = 1.0 / 120, Reach = 163, Gate = 69;
         let io;
         let state = Home, sector = 0, lives = 3, total = 0, paid = 0, shots = 0;
@@ -41,7 +45,7 @@ class Body {
         let hints = [
             "Fly near a gold crate. Press SPACE to tow it to the blue dock.",
             "Swing wide. Planets pull harder when you get close.",
-            "Two wells, two crates. Hold SHIFT to slow your approach.",
+            "Two crates. Skim the glowing edges briefly to avoid a push inward.",
             "Dodge drifting asteroids and wreckage along the dotted paths.",
             "Release cargo before the dock to score a free-flight delivery.",
             "Three crates. Three hull points. Use the gaps between planets.",
@@ -573,12 +577,13 @@ class Body {
         }
         function ReturnCurrent(b,dt)
         {
-            let depth=EdgeDepth(b);
-            b.exposure=Limit(b.exposure+(depth>0 ? 1 : -2)*dt,0,1.2);
-            if (depth<=0 || b.exposure<=.65) return;
-            let braking=1-Limit((b.exposure-.65)*2,0,1)*dt*8;
+            if (!HasCurrent()) return;
+            let depth=EdgeDepth(b), grace=GraceTime();
+            b.exposure=Limit(b.exposure+(depth>0 ? 1 : -2)*dt,0,grace+.55);
+            if (depth<=0 || b.exposure<=grace) return;
+            let braking=1-Limit((b.exposure-grace)*2,0,1)*dt*7;
             b.vx*=braking; b.vy*=braking;
-            let force=Limit((b.exposure-.65)/.48,0,1)*dt*3150;
+            let force=Limit((b.exposure-grace)/.5,0,1)*dt*(sector<PageSize ? 2350 : 2800);
             b.vx+=force*Limit((640-b.x-508)/54,0,1)-force*Limit((b.x-640-508)/54,0,1);
             b.vy+=force*Limit((361-b.y-148)/54,0,1)-force*Limit((b.y-361-148)/54,0,1);
         }
@@ -586,11 +591,11 @@ class Body {
         // Semi-implicit Euler. Cargo stays parked until first contact, then falls freely.
         function Move(b, dt, drag, maxSpeed)
         {
-            // Null field disables acceleration, never solid-body collisions.
+            // Null field cancels planetary pull and the wind lane. Edge currents still apply.
             for (let i=0; i<planets && !Running(2); i++) {
                 let p=worlds[i];
                 let d=Math.max(.01,Gap(b,p));
-                let strength=510*p.radius*p.radius/(d*d+.08*p.radius*p.radius);
+                let strength=510*GravityScale()*p.radius*p.radius/(d*d+.08*p.radius*p.radius);
                 b.vx+=(p.x-b.x)/d*strength*dt;
                 b.vy+=(p.y-b.y)/d*strength*dt;
             }
@@ -1012,7 +1017,9 @@ class Body {
                     Txt("SCAN",a,y,16,Violet,1,1);
                 }
                 if (n==2) {
-                    Tile(a,y,80,120,Blue,.14);
+                    Pic("halo",a,y,136,185,0,Blue,.43);
+                    for (let k=-1;k<=1;k+=2)
+                        Pic("filament",a+k*37,y+7*Math.cos(age*2+k),174,46,Math.PI*k*.5,Blue,1);
                     for (let k=0;k<3;k++) {
                         let yy=y-42+(k*28+age*36)%84;
                         Beam(a-21,yy,a,yy+12,4,Blue,.85);
@@ -1052,7 +1059,7 @@ class Body {
                 GuideCard(2,"Use gravity","Planets pull you and the crate. Take","a wide turn to swing the load around.","A planet can cut through your cable.");
                 GuideCard(3,"Deliver the cargo","Tow the crate into the cyan dock or","let it coast in after release.","Deliver every crate to clear the sector.");
             } else if (guidePage==1) {
-                GuideCard(0,"Debris and currents","Orange dots trace paths and orbits.","Stay near an edge and the solar flow","pushes you and your cargo inward.");
+                GuideCard(0,"Debris and currents","Orange dots trace paths and orbits.","Glowing edges start in sector 3. Turn","inward before the gold ring fills.");
                 GuideCard(1,"Violet scanner","If you see this ring, pull each crate","through it before you head to the dock.","A cyan check means the scan is saved.");
                 GuideCard(2,"Solar wind","The blue arrows push your ship and","cargo in the direction they point.","Enter high for a downward current.");
                 GuideCard(3,"Timed dock","Follow the dock along its dotted rail.","Deliver while OPEN. The outer marks","count down to the next change.");
@@ -1146,20 +1153,25 @@ class Body {
         function DrawCurrent()
         {
             let dir=wind>0 ? 1 : -1;
-            Tile(windX,357,WindRadius*2,545,Blue,.085);
-            for (let i=-1;i<=1;i+=2) Tile(windX+i*WindRadius,357,2,545,Blue,.35);
-            for (let i=0;i<22;i++) {
-                let x=windX-77+(i*79)%154;
-                let y=357+dir*((clock*(105+(i%5)*37)+i*197)%494-247);
-                Tile(x,y,2,12+(i%4)*10,Blue,.34);
+            Pic("halo",windX,357,WindRadius*3.7,973,0,Blue,.31);
+            for (let j=-1;j<=1;j+=2) {
+                let x=windX+j*(WindRadius-22);
+                Pic("filament",x,357+dir*82*Math.sin(clock*1.4+j),899,121,Math.PI*j*.5,Blue,.69);
+                Pic("filament",x+j*14,357+dir*74*Math.cos(clock*1.8+j),824,67,-Math.PI*j*.5,Aqua,.46);
             }
-            for (let i=0;i<5;i++) {
-                let y=357+dir*((clock*93+i*96)%480-240);
-                let alpha=.65*(1-Math.abs(y-357)/275);
-                for (let j=-1;j<=1;j+=2) {
-                    Beam(windX+j*26,y-13*dir,windX,y,4,Blue,alpha);
-                    Beam(windX+j*26,y,windX,y+13*dir,4,Blue,alpha*.55);
-                }
+            for (let i=0;i<32;i++) {
+                let q=((clock*(99+(i%5)*28)+i*197)%524)/524;
+                let x=windX-69+(i*79)%138+8*Math.sin(7*q+i);
+                let y=357+dir*(524*q-262);
+                let a=.85*Math.sin(Math.PI*q);
+                Pic("halo",x,y,6,34+(i%4)*11,0,Blue,a);
+                Pic("dot",x,y+dir*9,3,5,0,Aqua,a);
+            }
+            for (let i=0;i<4;i++) {
+                let y=357+dir*((clock*101+i*120)%480-240);
+                let a=.85*(1-Math.abs(y-357)/270);
+                for (let j=-1;j<=1;j+=2)
+                    Beam(windX+j*19,y-10*dir,windX,y,3,Aqua,a);
             }
             Txt(wind>0 ? "DOWNDRAFT" : "UPDRAFT",windX,wind>0 ? 105 : 609,15,Blue,1,1);
         }
@@ -1217,31 +1229,61 @@ class Body {
             if (Gap(tug,dock)>50) Txt(sector==15 ? (open ? "OPEN" : "STASIS") : (closedFor==0 ? "DOCK" : (open ? "OPEN" : "CLOSED")),dock.x,dock.y,16,tint,1,1);
         }
 
+        // Inward flow follows the closest edge. Both renderers reuse the same
+        // translucent filament with different offsets, speeds and wavelengths.
         function SolarFlow()
         {
-            // Wisps mark the direction. Brighten only the side the pilot approaches.
+            if (!HasCurrent()) return;
+            let charge=Limit(tug.exposure/GraceTime(),0,1);
             for (let axis=0;axis<2;axis++) {
                 for (let sign=-1;sign<=1;sign+=2) {
                     let side=axis==1;
                     let depth=side ? sign*(tug.x-640)-508 : sign*(tug.y-361)-148;
-                    let heat=depth>0 ? Limit(tug.exposure/.85,0,1) : 0;
-                    let c=heat>.55 ? Gold : Blue;
-                    let count=side ? 7 : 16;
-                    for (let j=0;j<count;j++) {
-                        let v=(clock*1.11+j*.381+axis*.4)%1;
-                        let x=side ? 640+sign*(622-v*98) : 60+j*78;
-                        let y=side ? 136+j*73 : 361+sign*(268-v*100);
-                        let a=(.24+.63*heat)*Math.sin(v*Math.PI);
-                        for (let k=-1;k<=1;k+=2)
-                            Beam(x,y,x+(side ? sign*9 : k*9),y+(side ? k*9 : sign*9),2+2*heat,c,a);
+                    let heat=depth>0 ? charge : 0;
+                    let t=clock+axis*4.9+sign*1.28;
+                    let span=side ? 545 : 1280, center=side ? 357 : 640;
+                    let angle=side ? Math.PI*.5 : 0;
+                    let rim=side ? 640+sign*640 : 357+sign*273;
+                    let focus=side ? tug.y : tug.x;
+                    // The far side tapers into the sky. No opaque line across a flight path.
+                    for (let i=0;i<4;i++) {
+                        let along=center+span*((i%2==0 ? -.24 : .24)+.11*Math.sin(t*.87+i*2.6));
+                        let off=rim-sign*(20+11*Math.sin(t*1.25+i*3.7)+(i<2 ? 0 : 10));
+                        let width=span*(.89+.09*Math.cos(t+i));
+                        let tint=i<2 ? "6859FF" : "36E5E6";
+                        Pic("filament",side ? off : along,side ? along : off,width,89+22*Math.sin(t+i),angle+(i<2 ? 0 : Math.PI),tint,i<2 ? .48 : .42);
+                    }
+                    if (heat>0) {
+                        let off=rim-sign*(33+28*heat+9*Math.sin(t*4));
+                        Pic("halo",side ? off : focus,side ? focus : off,454,163,angle,"FF743F",.57*heat);
+                        Pic("filament",side ? off : focus,side ? focus : off,607,129,angle,Gold,heat);
+                        Pic("filament",side ? off : focus,side ? focus : off,370,87,angle+Math.PI,"FFF0A4",heat*.93);
+                    }
+                    let count=side ? 12 : 28;
+                    for (let i=0;i<count;i++) {
+                        let along=center+span*((1+i*.61803+.04*Math.sin(t+i))%1-.5);
+                        let q=(clock*(.59+.12*(i%4))+i*.381+axis*.76+(sign+1)*.13)%1;
+                        let flare=heat*Limit(1-Math.abs(along-focus)/286,0,1);
+                        let off=rim-sign*(8+(68+flare*43)*q);
+                        let x=side ? off : along,y=side ? along : off;
+                        let a=(.52+.48*flare)*Math.sin(q*Math.PI);
+                        let c=flare>.24 ? "FFE777" : (i%3==0 ? "A796FF" : "68FFF4");
+                        let trail=sign*(7+11*q+flare*16), swirl=9*Math.sin(t*1.4+i*1.8);
+                        Beam(x,y,x+(side ? trail : swirl),y+(side ? swirl : trail),1.4+flare,c,a*.52);
+                        Pic("dot",x,y,3+flare*3,3+flare*3,0,c,a);
                     }
                 }
             }
-            if (tug.exposure>.34 && EdgeDepth(tug)>0) {
-                Pic("orbit",tug.x,tug.y,103,103,clock*2,Gold,.85);
-                let x=Limit(tug.x,106,1174), y=tug.y<361 ? tug.y+60 : tug.y-60;
-                Tile(x,y,168,28,Ink,.9,"panel");
-                Txt("SOLAR CURRENT",x,y,15,Gold,1,1);
+            if (charge>.17 && EdgeDepth(tug)>0) {
+                // A filling arc shows the grace period before thrust starts to fall.
+                for (let j=0;j<18;j++) {
+                    let a=Math.atan2(361-tug.y,640-tug.x)+j*Math.PI/9;
+                    Pic("white",tug.x+50*Math.cos(a),tug.y+50*Math.sin(a),4,11,a,Gold,j<charge*18 ? 1 : .23);
+                }
+                if (charge>=1) {
+                    let radius=93+58*((tug.exposure-GraceTime())/.55);
+                    Pic("orbit",tug.x,tug.y,radius,radius,clock,Gold,.67);
+                }
             }
         }
         function DrawHazard(i)
@@ -1434,7 +1476,8 @@ class Body {
             if (sector==15 && hook!=null && hook.scanned) instruction="Activate Stasis near the dock to open it for four seconds.";
             if (sector==Boss && hook!=null) instruction="Release the core toward the Warden or shield and tow it into the target.";
             if (sector==Boss && rays>0) instruction="Dodge the red beams or activate Shield.";
-            if (tug.exposure>.34 && EdgeDepth(tug)>0) instruction="Solar current building. Steer back toward the center.";
+            if (HasCurrent() && tug.exposure>.3 && EdgeDepth(tug)>0 && rays==0)
+                instruction=tug.exposure<GraceTime() ? "Solar current building. Turn inward before the gold ring fills." : "Ride the current back toward the center.";
             Txt(noticeTime>0 ? notice : instruction,640,656,21,noticeTime>0 ? flashColor : White,0,1);
             Txt("WASD   thrust",39,693,16,Soft,1);
             Txt("SHIFT   brake",219,693,16,Soft,1);
