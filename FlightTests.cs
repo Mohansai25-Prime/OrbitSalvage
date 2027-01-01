@@ -69,9 +69,18 @@ class FlightTests : IBridge
         backend.records.Clear();
         Console.WriteLine("Audio checks passed.");
     }
-    int filaments=0;
+    int currentLayers=0;
+    double channelMax=0;
+    int waveDots=0;
     public void Draw(string s,double x,double y,double w,double h,double a,string t,double opacity){
-        if (s=="filament") filaments++;
+        if (s=="aurora") currentLayers|=1;
+        if (s=="corona") currentLayers|=2;
+        if (s=="arcA" || s=="arcB" || s=="arcC") {
+            currentLayers|=4;
+            channelMax=Math.Max(channelMax,opacity);
+        }
+        if (s=="dot" && w==2.2) waveDots++;
+
         Check(!double.IsNaN(x+y+w+h+a+opacity) && w>0 && h>0 && opacity<=1, "finite draw");
     }
     public void Label(string t,double x,double y,int s,int font,string col,int align){}
@@ -117,8 +126,30 @@ class FlightTests : IBridge
         f.Action("go");Check(f.ship==0 && f.TotalStars()==3,"return loaner");
         for (int i=0;i<Flight.Count;i++) {
             StartFlight(i);
-            backend.filaments=0; f.Render();
-            Check((backend.filaments>0)==(i>=2),"visible current from sector three");
+            int expected=i<2 ? 0 : (i<6 ? 1 : (i<12 ? 2 : (i<17 ? 4 : 7)));
+            backend.currentLayers=0;
+            backend.channelMax=0;
+            f.Render();
+            Check(backend.currentLayers==expected,"ambient layers in sector "+(i+1));
+            if (i==17) {
+                double idle=backend.channelMax;
+                backend.channelMax=0;
+                f.rays=1;f.SolarFlow();f.rays=0;
+                Check(backend.channelMax>0 && backend.channelMax<idle,"keep targeting beams legible");
+            }
+            // The renderer reads the same exposure as the simulation on each side.
+            for (int edge=0;edge<4;edge++) {
+                double along=edge%2==0 ? 640 : 273;
+                double edgeX=f.RimX(edge,along,48), edgeY=f.RimY(edge,along,48);
+                f.tug.x=edgeX; f.tug.y=edgeY;
+                f.tug.exposure=f.GraceTime()-.01;
+                backend.waveDots=0;f.SolarFlow();
+                Check(backend.waveDots==0,"no early push cue");
+                f.tug.exposure=f.GraceTime()+.24;
+                backend.currentLayers=0;f.SolarFlow();
+                Check(backend.currentLayers==expected && (backend.waveDots>0)==(i>=2),"push on edge "+edge);
+                Check(f.tug.x==edgeX && f.tug.y==edgeY && f.tug.exposure==f.GraceTime()+.24 && f.clock==0,"render leaves flight intact");
+            }
             Body atEdge=new Body(640,126);
             for (int k=0;k<240;k++) f.ReturnCurrent(atEdge,Flight.Step);
             if (i<2) Check(atEdge.exposure==0 && atEdge.vy==0,"no current in training");

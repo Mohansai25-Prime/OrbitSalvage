@@ -1137,7 +1137,7 @@ class Body {
         let tipLine1 = [
             "Steer toward a gold crate with WASD or hold to fly.",
             "Planets pull your ship and cargo toward them.",
-            "The glowing edges push your ship and cargo inward.",
+            "Every glowing edge pushes you and your cargo inward.",
             "Orange dots trace the path of each moving obstacle.",
             "Some obstacles circle a planet along the dotted orbit.",
             "",
@@ -1157,7 +1157,7 @@ class Body {
         let tipLine2 = [
             "When the link turns cyan, press Space or tap Tether.",
             "Swing wide to keep the tether clear of the planet.",
-            "A gold ring fills as you fly along the edge.",
+            "The glow changes with each chapter. Watch the gold ring.",
             "A hit breaks your tether and costs a hull point.",
             "Watch the trail to see which way they move.",
             "",
@@ -1177,7 +1177,7 @@ class Body {
         let tipLine3 = [
             "Tow the crate into the blue dock to deliver it.",
             "Hold Shift or Brake to slow down before a turn.",
-            "Turn toward the center before it fills to keep your speed.",
+            "Turn inward before the ring fills to keep your speed.",
             "Wait for debris to pass, then cross behind it.",
             "Follow behind them and swing your cargo clear.",
             "",
@@ -1219,8 +1219,8 @@ class Body {
                 Pic("world"+(sector==1 ? 1 : 2),x,y,109,109);
                 if (Math.sin(a)>=0) Flyby(x,y,a);
             } else if (sector==2) {
-                Pic("filament",x,y-34+6*wave,330,63,0,Aqua,.9);
-                Pic("filament",x,y-32,294,83,Math.PI,Gold,.5+.45*wave);
+                Pic("aurora",x+12*wave,y-45,317,55,0,"FFFFFF",.94);
+                Pic("filament",x,y-41,294,43,Math.PI,Gold,.48+.44*wave);
                 ShipArt(ship,x,y+10-wave*7,76,.22*wave);
                 for (let i=0;i<20;i++) {
                     let p=i*Math.PI/10;
@@ -1421,59 +1421,149 @@ class Body {
             if (Gap(tug,dock)>50) Txt(sector==15 ? (open ? "OPEN" : "STASIS") : (closedFor==0 ? "DOCK" : (open ? "OPEN" : "CLOSED")),dock.x,dock.y,16,tint,1,1);
         }
 
-        // Inward flow follows the closest edge. Both renderers reuse the same
-        // translucent filament with different offsets, speeds and wavelengths.
+        // Distances along an edge run clockwise. Depth always points into the arena.
+        // These are purely drawing coordinates. The simulation owns exposure and force.
+        function RimX(edge, along, depth)
+        {
+            return edge==0 ? along : (edge==1 ? 1280-depth : (edge==2 ? 1280-along : depth));
+        }
+        function RimY(edge, along, depth)
+        {
+            return edge==0 ? 84+depth : (edge==1 ? 84+along : (edge==2 ? 630-depth : 630-along));
+        }
+        function RimPic(edge,sprite,along,depth,w,h,strength,tilt=0,tint="FFFFFF")
+        {
+            Pic(sprite,RimX(edge,along,depth),RimY(edge,along,depth),w,h,edge*Math.PI*.5+tilt,tint,strength);
+        }
+        // Two moving copies of each periodic strip meet at the same texture coordinate.
+        function DriftBand(edge,name,span,phase,height,offset,alpha)
+        {
+            let center=span*(phase-Math.floor(phase)-.5);
+            RimPic(edge,name,center,offset,span+.6,height,alpha);
+            RimPic(edge,name,center+span,offset,span+.6,height,alpha);
+        }
+        function AuroraVeil(e,span,t,light)
+        {
+            let u=t*.038+.012*Math.sin(t*.84);
+            // The outer violet folds drift past the brighter green curtain.
+            DriftBand(e,"aurora",span,.64-u*1.36,49+6*Math.sin(.91*t),10+4*Math.cos(t),.45*light);
+            DriftBand(e,"aurora",span,u,63+6*Math.cos(t*.63),15+3*Math.sin(t*1.23),.91*light);
+        }
+        function CoronaLoops(e,span,t,focus,heat,light)
+        {
+            let boss=sector==Boss;
+            DriftBand(e,"photosphere",span,t*.017,64,25,light*(boss ? .45 : .86));
+            let count=e%2==0 ? (boss ? 4 : 7) : (boss ? 2 : 3);
+            for (let i=0;i<count;i++) {
+                // Rooted strands stretch slowly and collapse as hot knots travel along the arch.
+                let phase=i*4.91+e*2.7, cycle=t*(.82+.16*Math.sin(phase))+phase;
+                let peak=.5+.5*Math.sin(cycle);
+                let x=span*(i+.46)/count+33*Math.cos(t*.56+phase);
+                let proximity=heat*Limit(1-Math.abs(focus-x)/180,0,1);
+                let w=135+53*Math.sin(phase+2.3)+23*peak;
+                let h=(16+18*peak+7*Math.cos(phase)+12*proximity)*(boss ? .97 : 1);
+                let a=light*(.19+.66*peak+.18*proximity);
+                let lean=.063*Math.sin(cycle+.5);
+                RimPic(e,"corona",x,2+h*.5,w,h,a,lean);
+                if (i%2==0) {
+                    // Offset smaller arches so the emission clusters into active regions.
+                    RimPic(e,"corona",x+w*.26,3+h*.31,w*.62,h*.62,light*(.64-.42*peak),-lean);
+                }
+                if (peak>.34) RimPic(e,"corona",x+5,3+h*.41,w*.97,h*.82,(peak-.34)*.56*light,-lean);
+                let q=(t*.36+i*.384)%1;
+                let u=-.37*w*Math.cos(q*Math.PI), v=.70*h*Math.sin(q*Math.PI);
+                let depth=5+v+u*lean;
+                RimPic(e,"halo",x+u,depth,34,22,a*.87,0,"FF7526");
+                RimPic(e,"dot",x+u,depth,3.4,2.7,a,0,"FFF4CD");
+            }
+        }
+        function ArcName(i) { return i%3==0 ? "arcA" : (i%3==1 ? "arcB" : "arcC"); }
+        function IonStorm(e,span,t,focus,heat,light)
+        {
+            DriftBand(e,"ionMist",span,.57+t*.025,55,20,.75*light);
+            DriftBand(e,"ionMist",span,.23-t*.041,39,14,.48*light);
+            let count=e%2==0 ? 5 : 2;
+            for (let i=0;i<count;i++) {
+                let seed=i*7.31+e*3.73;
+                let x=(i+.5)*span/count+17*Math.sin(t*.67+seed);
+                let charge=heat*Limit(1-Math.abs(focus-x)/215,0,1);
+                // Overlap fading channels instead of flashing an entire edge at once.
+                let cycle=t*(.78+.14*Math.sin(seed))+seed;
+                let channel=Math.floor(cycle);
+                let q=cycle-channel;
+                let v=7+4*Math.sin(t+seed)+charge*7;
+                let glow=.5+.5*Math.sin(3*cycle);
+                RimPic(e,"halo",x,v+5,113,42,light*(.15+.33*glow),0,"897AFF");
+                let intensity=light*(.79+.20*Math.cos(seed+2.7*t)+charge*.20);
+                for (let j=0;j<2;j++) {
+                    let envelope=j==0 ? 1-q : q;
+                    let scale=50+6*Math.cos(t*1.7+seed+channel+j);
+                    RimPic(e,ArcName(channel+j),x,v+scale*.24,span/count*1.25,scale,
+                        intensity*envelope*(1.72-.72*envelope),.028*Math.sin(seed+channel+j));
+                }
+            }
+        }
+        function EdgeResponse(e,focus,charge,wave,veil,loops,storm)
+        {
+            // A local wave follows existing exposure. The rest of the rim stays narrow.
+            let hot=charge*charge;
+            RimPic(e,"halo",focus,12,332,76,.46*charge,0,Gold);
+            RimPic(e,"filament",focus,16+6*charge,324,46,.85*charge,0,Gold);
+            if (loops) RimPic(e,"corona",focus,22,156+42*charge,44+10*charge,hot*.89);
+            if (storm) RimPic(e,ArcName(e+1),focus,35,240,74,.86*hot);
+            if (wave<=0 || wave>=1) return;
+            let intensity=Math.sin(Math.PI*wave);
+            let width=96+255*wave, y=15+67*wave;
+            if (veil) RimPic(e,"filament",focus,y,width*1.12,47,intensity*.82,0,Aqua);
+            if (loops) RimPic(e,"corona",focus,y-14,width,40,intensity*.8);
+            if (storm) RimPic(e,"orbit",focus,-8,width,y*2.26,intensity*.76,0,"B5D9FF");
+            for (let i=-7;i<=7;i++) {
+                let u=i/7.0;
+                let radius=wave*(64+18*Math.cos(9*i));
+                let angle=1.07*u;
+                RimPic(e,"dot",focus+Math.sin(angle)*radius,10+Math.cos(angle)*radius,2.2,9-6*wave,
+                    intensity*.86,-angle,i%2==0 ? White : Gold);
+            }
+        }
         function SolarFlow()
         {
             if (!HasCurrent()) return;
+            let boss=sector==Boss, veil=sector<PageSize || boss;
+            let loops=(sector>=PageSize && sector<Rift) || boss, storm=sector>=Rift;
             let charge=Limit(tug.exposure/GraceTime(),0,1);
-            for (let axis=0;axis<2;axis++) {
-                for (let sign=-1;sign<=1;sign+=2) {
-                    let side=axis==1;
-                    let depth=side ? sign*(tug.x-640)-508 : sign*(tug.y-361)-148;
-                    let heat=depth>0 ? charge : 0;
-                    let t=clock+axis*4.9+sign*1.28;
-                    let span=side ? 545 : 1280, center=side ? 357 : 640;
-                    let angle=side ? Math.PI*.5 : 0;
-                    let rim=side ? 640+sign*640 : 357+sign*273;
-                    let focus=side ? tug.y : tug.x;
-                    // The far side tapers into the sky. No opaque line across a flight path.
-                    for (let i=0;i<4;i++) {
-                        let along=center+span*((i%2==0 ? -.24 : .24)+.11*Math.sin(t*.87+i*2.6));
-                        let off=rim-sign*(20+11*Math.sin(t*1.25+i*3.7)+(i<2 ? 0 : 10));
-                        let width=span*(.89+.09*Math.cos(t+i));
-                        let tint=i<2 ? "6859FF" : "36E5E6";
-                        Pic("filament",side ? off : along,side ? along : off,width,89+22*Math.sin(t+i),angle+(i<2 ? 0 : Math.PI),tint,i<2 ? .48 : .42);
-                    }
-                    if (heat>0) {
-                        let off=rim-sign*(33+28*heat+9*Math.sin(t*4));
-                        Pic("halo",side ? off : focus,side ? focus : off,454,163,angle,"FF743F",.57*heat);
-                        Pic("filament",side ? off : focus,side ? focus : off,607,129,angle,Gold,heat);
-                        Pic("filament",side ? off : focus,side ? focus : off,370,87,angle+Math.PI,"FFF0A4",heat*.93);
-                    }
-                    let count=side ? 12 : 28;
-                    for (let i=0;i<count;i++) {
-                        let along=center+span*((1+i*.61803+.04*Math.sin(t+i))%1-.5);
-                        let q=(clock*(.59+.12*(i%4))+i*.381+axis*.76+(sign+1)*.13)%1;
-                        let flare=heat*Limit(1-Math.abs(along-focus)/286,0,1);
-                        let off=rim-sign*(8+(68+flare*43)*q);
-                        let x=side ? off : along,y=side ? along : off;
-                        let a=(.52+.48*flare)*Math.sin(q*Math.PI);
-                        let c=flare>.24 ? "FFE777" : (i%3==0 ? "A796FF" : "68FFF4");
-                        let trail=sign*(7+11*q+flare*16), swirl=9*Math.sin(t*1.4+i*1.8);
-                        Beam(x,y,x+(side ? trail : swirl),y+(side ? swirl : trail),1.4+flare,c,a*.52);
-                        Pic("dot",x,y,3+flare*3,3+flare*3,0,c,a);
-                    }
+            let wave=Limit((tug.exposure-GraceTime())/.55,0,1);
+            // Keep the Warden's red targeting beams dominant throughout every volley.
+            let light=boss ? (rays>0 ? .59 : .81) : 1;
+            for (let e=0;e<4;e++) {
+                let side=e%2==1;
+                let span=side ? 546 : 1280;
+                let depth=e==0 ? 213-tug.y : (e==1 ? tug.x-1148 : (e==2 ? tug.y-509 : 132-tug.x));
+                let focus=e==0 ? tug.x : (e==1 ? tug.y-84 : (e==2 ? 1280-tug.x : 630-tug.y));
+                let heat=depth>0 ? charge : 0;
+                let t=clock+1.8+e*6.23+sector*1.17;
+                if (storm) IonStorm(e,span,t,focus,heat,light);
+                if (veil) AuroraVeil(e,span,t,light);
+                if (loops) CoronaLoops(e,span,t,focus,heat,light);
+                if (heat>0) EdgeResponse(e,focus,charge,wave,veil,loops,storm);
+                let count=side ? 9 : 19;
+                for (let i=0;i<count;i++) {
+                    let u=(t*(.47+.09*(i%4))+i*.381)%1;
+                    let along=span*((.91+i*.61803+.044*Math.sin(i*1.75+t*.58))%1);
+                    let local=heat*Limit(1-Math.abs(along-focus)/175,0,1);
+                    let v=6+(27+8*Math.cos(i)+local*23)*u;
+                    let tint=local>.28 ? "FFE699" : (boss ? PowerColor(i%4) : (veil ? "84FFDD" : (loops ? "FFB163" : "BFC8FF")));
+                    let lean=.69*Math.cos(i+t*.8);
+                    let alpha=(.46+.46*local)*Math.sin(u*Math.PI);
+                    RimPic(e,"dot",along,v,2.3+local,3+4*u+5*local,alpha,lean,tint);
                 }
             }
             if (charge>.17 && EdgeDepth(tug)>0) {
-                // A filling arc shows the grace period before thrust starts to fall.
                 for (let j=0;j<18;j++) {
                     let a=Math.atan2(361-tug.y,640-tug.x)+j*Math.PI/9;
                     Pic("white",tug.x+50*Math.cos(a),tug.y+50*Math.sin(a),4,11,a,Gold,j<charge*18 ? 1 : .23);
                 }
                 if (charge>=1) {
-                    let radius=93+58*((tug.exposure-GraceTime())/.55);
+                    let radius=93+58*wave;
                     Pic("orbit",tug.x,tug.y,radius,radius,clock,Gold,.67);
                 }
             }
