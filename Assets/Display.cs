@@ -279,7 +279,9 @@ namespace OrbitSalvage
                     Txt("SCAN",a,y,16,Violet,1,1);
                 }
                 if (n==2) {
-                    Tile(a,y,80,120,Blue,.14);
+                    Pic("halo",a,y,136,185,0,Blue,.43);
+                    for (int k=-1;k<=1;k+=2)
+                        Pic("filament",a+k*37,y+7*Math.Cos(age*2+k),174,46,Math.PI*k*.5,Blue,1);
                     for (int k=0;k<3;k++) {
                         double yy=y-42+(k*28+age*36)%84;
                         Beam(a-21,yy,a,yy+12,4,Blue,.85);
@@ -319,7 +321,7 @@ namespace OrbitSalvage
                 GuideCard(2,"Use gravity","Planets pull you and the crate. Take","a wide turn to swing the load around.","A planet can cut through your cable.");
                 GuideCard(3,"Deliver the cargo","Tow the crate into the cyan dock or","let it coast in after release.","Deliver every crate to clear the sector.");
             } else if (guidePage==1) {
-                GuideCard(0,"Debris and currents","Orange dots trace paths and orbits.","Stay near an edge and the solar flow","pushes you and your cargo inward.");
+                GuideCard(0,"Debris and currents","Orange dots trace paths and orbits.","Glowing edges start in sector 3. Turn","inward before the gold ring fills.");
                 GuideCard(1,"Violet scanner","If you see this ring, pull each crate","through it before you head to the dock.","A cyan check means the scan is saved.");
                 GuideCard(2,"Solar wind","The blue arrows push your ship and","cargo in the direction they point.","Enter high for a downward current.");
                 GuideCard(3,"Timed dock","Follow the dock along its dotted rail.","Deliver while OPEN. The outer marks","count down to the next change.");
@@ -413,20 +415,25 @@ namespace OrbitSalvage
         public void DrawCurrent()
         {
             double dir=wind>0 ? 1 : -1;
-            Tile(windX,357,WindRadius*2,545,Blue,.085);
-            for (int i=-1;i<=1;i+=2) Tile(windX+i*WindRadius,357,2,545,Blue,.35);
-            for (int i=0;i<22;i++) {
-                double x=windX-77+(i*79)%154;
-                double y=357+dir*((clock*(105+(i%5)*37)+i*197)%494-247);
-                Tile(x,y,2,12+(i%4)*10,Blue,.34);
+            Pic("halo",windX,357,WindRadius*3.7,973,0,Blue,.31);
+            for (int j=-1;j<=1;j+=2) {
+                double x=windX+j*(WindRadius-22);
+                Pic("filament",x,357+dir*82*Math.Sin(clock*1.4+j),899,121,Math.PI*j*.5,Blue,.69);
+                Pic("filament",x+j*14,357+dir*74*Math.Cos(clock*1.8+j),824,67,-Math.PI*j*.5,Aqua,.46);
             }
-            for (int i=0;i<5;i++) {
-                double y=357+dir*((clock*93+i*96)%480-240);
-                double alpha=.65*(1-Math.Abs(y-357)/275);
-                for (int j=-1;j<=1;j+=2) {
-                    Beam(windX+j*26,y-13*dir,windX,y,4,Blue,alpha);
-                    Beam(windX+j*26,y,windX,y+13*dir,4,Blue,alpha*.55);
-                }
+            for (int i=0;i<32;i++) {
+                double q=((clock*(99+(i%5)*28)+i*197)%524)/524;
+                double x=windX-69+(i*79)%138+8*Math.Sin(7*q+i);
+                double y=357+dir*(524*q-262);
+                double a=.85*Math.Sin(Math.PI*q);
+                Pic("halo",x,y,6,34+(i%4)*11,0,Blue,a);
+                Pic("dot",x,y+dir*9,3,5,0,Aqua,a);
+            }
+            for (int i=0;i<4;i++) {
+                double y=357+dir*((clock*101+i*120)%480-240);
+                double a=.85*(1-Math.Abs(y-357)/270);
+                for (int j=-1;j<=1;j+=2)
+                    Beam(windX+j*19,y-10*dir,windX,y,3,Aqua,a);
             }
             Txt(wind>0 ? "DOWNDRAFT" : "UPDRAFT",windX,wind>0 ? 105 : 609,15,Blue,1,1);
         }
@@ -484,31 +491,61 @@ namespace OrbitSalvage
             if (Gap(tug,dock)>50) Txt(sector==15 ? (open ? "OPEN" : "STASIS") : (closedFor==0 ? "DOCK" : (open ? "OPEN" : "CLOSED")),dock.x,dock.y,16,tint,1,1);
         }
 
+        // Inward flow follows the closest edge. Both renderers reuse the same
+        // translucent filament with different offsets, speeds and wavelengths.
         public void SolarFlow()
         {
-            // Wisps mark the direction. Brighten only the side the pilot approaches.
+            if (!HasCurrent()) return;
+            double charge=Limit(tug.exposure/GraceTime(),0,1);
             for (int axis=0;axis<2;axis++) {
                 for (int sign=-1;sign<=1;sign+=2) {
                     bool side=axis==1;
                     double depth=side ? sign*(tug.x-640)-508 : sign*(tug.y-361)-148;
-                    double heat=depth>0 ? Limit(tug.exposure/.85,0,1) : 0;
-                    string c=heat>.55 ? Gold : Blue;
-                    int count=side ? 7 : 16;
-                    for (int j=0;j<count;j++) {
-                        double v=(clock*1.11+j*.381+axis*.4)%1;
-                        double x=side ? 640+sign*(622-v*98) : 60+j*78;
-                        double y=side ? 136+j*73 : 361+sign*(268-v*100);
-                        double a=(.24+.63*heat)*Math.Sin(v*Math.PI);
-                        for (int k=-1;k<=1;k+=2)
-                            Beam(x,y,x+(side ? sign*9 : k*9),y+(side ? k*9 : sign*9),2+2*heat,c,a);
+                    double heat=depth>0 ? charge : 0;
+                    double t=clock+axis*4.9+sign*1.28;
+                    double span=side ? 545 : 1280, center=side ? 357 : 640;
+                    double angle=side ? Math.PI*.5 : 0;
+                    double rim=side ? 640+sign*640 : 357+sign*273;
+                    double focus=side ? tug.y : tug.x;
+                    // The far side tapers into the sky. No opaque line across a flight path.
+                    for (int i=0;i<4;i++) {
+                        double along=center+span*((i%2==0 ? -.24 : .24)+.11*Math.Sin(t*.87+i*2.6));
+                        double off=rim-sign*(20+11*Math.Sin(t*1.25+i*3.7)+(i<2 ? 0 : 10));
+                        double width=span*(.89+.09*Math.Cos(t+i));
+                        string tint=i<2 ? "6859FF" : "36E5E6";
+                        Pic("filament",side ? off : along,side ? along : off,width,89+22*Math.Sin(t+i),angle+(i<2 ? 0 : Math.PI),tint,i<2 ? .48 : .42);
+                    }
+                    if (heat>0) {
+                        double off=rim-sign*(33+28*heat+9*Math.Sin(t*4));
+                        Pic("halo",side ? off : focus,side ? focus : off,454,163,angle,"FF743F",.57*heat);
+                        Pic("filament",side ? off : focus,side ? focus : off,607,129,angle,Gold,heat);
+                        Pic("filament",side ? off : focus,side ? focus : off,370,87,angle+Math.PI,"FFF0A4",heat*.93);
+                    }
+                    int count=side ? 12 : 28;
+                    for (int i=0;i<count;i++) {
+                        double along=center+span*((1+i*.61803+.04*Math.Sin(t+i))%1-.5);
+                        double q=(clock*(.59+.12*(i%4))+i*.381+axis*.76+(sign+1)*.13)%1;
+                        double flare=heat*Limit(1-Math.Abs(along-focus)/286,0,1);
+                        double off=rim-sign*(8+(68+flare*43)*q);
+                        double x=side ? off : along,y=side ? along : off;
+                        double a=(.52+.48*flare)*Math.Sin(q*Math.PI);
+                        string c=flare>.24 ? "FFE777" : (i%3==0 ? "A796FF" : "68FFF4");
+                        double trail=sign*(7+11*q+flare*16), swirl=9*Math.Sin(t*1.4+i*1.8);
+                        Beam(x,y,x+(side ? trail : swirl),y+(side ? swirl : trail),1.4+flare,c,a*.52);
+                        Pic("dot",x,y,3+flare*3,3+flare*3,0,c,a);
                     }
                 }
             }
-            if (tug.exposure>.34 && EdgeDepth(tug)>0) {
-                Pic("orbit",tug.x,tug.y,103,103,clock*2,Gold,.85);
-                double x=Limit(tug.x,106,1174), y=tug.y<361 ? tug.y+60 : tug.y-60;
-                Tile(x,y,168,28,Ink,.9,"panel");
-                Txt("SOLAR CURRENT",x,y,15,Gold,1,1);
+            if (charge>.17 && EdgeDepth(tug)>0) {
+                // A filling arc shows the grace period before thrust starts to fall.
+                for (int j=0;j<18;j++) {
+                    double a=Math.Atan2(361-tug.y,640-tug.x)+j*Math.PI/9;
+                    Pic("white",tug.x+50*Math.Cos(a),tug.y+50*Math.Sin(a),4,11,a,Gold,j<charge*18 ? 1 : .23);
+                }
+                if (charge>=1) {
+                    double radius=93+58*((tug.exposure-GraceTime())/.55);
+                    Pic("orbit",tug.x,tug.y,radius,radius,clock,Gold,.67);
+                }
             }
         }
         public void DrawHazard(int i)
@@ -701,7 +738,8 @@ namespace OrbitSalvage
             if (sector==15 && hook!=null && hook.scanned) instruction="Activate Stasis near the dock to open it for four seconds.";
             if (sector==Boss && hook!=null) instruction="Release the core toward the Warden or shield and tow it into the target.";
             if (sector==Boss && rays>0) instruction="Dodge the red beams or activate Shield.";
-            if (tug.exposure>.34 && EdgeDepth(tug)>0) instruction="Solar current building. Steer back toward the center.";
+            if (HasCurrent() && tug.exposure>.3 && EdgeDepth(tug)>0 && rays==0)
+                instruction=tug.exposure<GraceTime() ? "Solar current building. Turn inward before the gold ring fills." : "Ride the current back toward the center.";
             Txt(noticeTime>0 ? notice : instruction,640,656,21,noticeTime>0 ? flashColor : White,0,1);
             Txt("WASD   thrust",39,693,16,Soft,1);
             Txt("SHIFT   brake",219,693,16,Soft,1);

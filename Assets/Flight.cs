@@ -40,6 +40,10 @@ namespace OrbitSalvage
         public double trackY = 0, travel = 0, rate = 0;
         public double windX = 0, wind = 0, openFor = 0, closedFor = 0, nextAdvice = 0;
         public const double WindRadius = 90;
+        public const int FirstCurrent = 2;
+        public double GravityScale() { return sector<PageSize ? .70 : (sector<Rift ? .80 : .85); }
+        public bool HasCurrent() { return sector>=FirstCurrent; }
+        public double GraceTime() { return sector<PageSize ? 1.0 : (sector<Rift ? .85 : .75); }
         public const double Step = 1.0 / 120, Reach = 163, Gate = 69;
         public IBridge io;
         public int state = Home, sector = 0, lives = 3, total = 0, paid = 0, shots = 0;
@@ -63,7 +67,7 @@ namespace OrbitSalvage
         public string[] hints = {
             "Fly near a gold crate. Press SPACE to tow it to the blue dock.",
             "Swing wide. Planets pull harder when you get close.",
-            "Two wells, two crates. Hold SHIFT to slow your approach.",
+            "Two crates. Skim the glowing edges briefly to avoid a push inward.",
             "Dodge drifting asteroids and wreckage along the dotted paths.",
             "Release cargo before the dock to score a free-flight delivery.",
             "Three crates. Three hull points. Use the gaps between planets.",
@@ -595,12 +599,13 @@ namespace OrbitSalvage
         }
         public void ReturnCurrent(Body b,double dt)
         {
-            double depth=EdgeDepth(b);
-            b.exposure=Limit(b.exposure+(depth>0 ? 1 : -2)*dt,0,1.2);
-            if (depth<=0 || b.exposure<=.65) return;
-            double braking=1-Limit((b.exposure-.65)*2,0,1)*dt*8;
+            if (!HasCurrent()) return;
+            double depth=EdgeDepth(b), grace=GraceTime();
+            b.exposure=Limit(b.exposure+(depth>0 ? 1 : -2)*dt,0,grace+.55);
+            if (depth<=0 || b.exposure<=grace) return;
+            double braking=1-Limit((b.exposure-grace)*2,0,1)*dt*7;
             b.vx*=braking; b.vy*=braking;
-            double force=Limit((b.exposure-.65)/.48,0,1)*dt*3150;
+            double force=Limit((b.exposure-grace)/.5,0,1)*dt*(sector<PageSize ? 2350 : 2800);
             b.vx+=force*Limit((640-b.x-508)/54,0,1)-force*Limit((b.x-640-508)/54,0,1);
             b.vy+=force*Limit((361-b.y-148)/54,0,1)-force*Limit((b.y-361-148)/54,0,1);
         }
@@ -608,11 +613,11 @@ namespace OrbitSalvage
         // Semi-implicit Euler. Cargo stays parked until first contact, then falls freely.
         public void Move(Body b, double dt, double drag, double maxSpeed)
         {
-            // Null field disables acceleration, never solid-body collisions.
+            // Null field cancels planetary pull and the wind lane. Edge currents still apply.
             for (int i=0; i<planets && !Running(2); i++) {
                 Body p=worlds[i];
                 double d=Math.Max(.01,Gap(b,p));
-                double strength=510*p.radius*p.radius/(d*d+.08*p.radius*p.radius);
+                double strength=510*GravityScale()*p.radius*p.radius/(d*d+.08*p.radius*p.radius);
                 b.vx+=(p.x-b.x)/d*strength*dt;
                 b.vy+=(p.y-b.y)/d*strength*dt;
             }
