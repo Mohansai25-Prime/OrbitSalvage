@@ -19,6 +19,10 @@ class Body {
         let windX = 0, wind = 0, openFor = 0, closedFor = 0, nextAdvice = 0;
         let WindRadius = 90;
         let FirstCurrent = 2;
+        // Fixed playfield coordinates, shared with the rim artwork. Keep the trigger
+        // stable as the glow flickers. Measure from each ship or crate center.
+        let ArenaWidth=1280, ArenaTop=84, ArenaBottom=630;
+        let CurrentMargin=60;
         function GravityScale() { return sector<PageSize ? .70 : (sector<Rift ? .80 : .85); }
         function HasCurrent() { return sector>=FirstCurrent; }
         function GraceTime() { return sector<PageSize ? 1.0 : (sector<Rift ? .85 : .75); }
@@ -608,21 +612,32 @@ class Body {
 
         // A short pass is safe. Lingering lets the solar return current catch the
         // ship and each loose crate independently, even with the engines at full burn.
+        function CurrentDepth(b,edge)
+        {
+            let distance=edge==0 ? b.y-ArenaTop : (edge==1 ? ArenaWidth-b.x :
+                (edge==2 ? ArenaBottom-b.y : b.x));
+            return Math.max(0,CurrentMargin-distance);
+        }
         function EdgeDepth(b)
         {
-            return Math.max(0,Math.max(Math.abs(b.x-640)-508,Math.abs(b.y-361)-148));
+            return Math.max(Math.max(CurrentDepth(b,0),CurrentDepth(b,2)),
+                            Math.max(CurrentDepth(b,1),CurrentDepth(b,3)));
         }
         function ReturnCurrent(b,dt)
         {
             if (!HasCurrent()) return;
-            let depth=EdgeDepth(b), grace=GraceTime();
+            let dx=CurrentDepth(b,3)-CurrentDepth(b,1);
+            let dy=CurrentDepth(b,0)-CurrentDepth(b,2);
+            let depth=Math.max(Math.abs(dx),Math.abs(dy)), grace=GraceTime();
             b.exposure=Limit(b.exposure+(depth>0 ? 1 : -2)*dt,0,grace+.55);
             if (depth<=0 || b.exposure<=grace) return;
             let braking=1-Limit((b.exposure-grace)*2,0,1)*dt*7;
             b.vx*=braking; b.vy*=braking;
             let force=Limit((b.exposure-grace)/.5,0,1)*dt*(sector<PageSize ? 2350 : 2800);
-            b.vx+=force*Limit((640-b.x-508)/54,0,1)-force*Limit((b.x-640-508)/54,0,1);
-            b.vy+=force*Limit((361-b.y-148)/54,0,1)-force*Limit((b.y-361-148)/54,0,1);
+            // The remaining strip was already at full spatial strength. Retain the
+            // time ramp and push only on axes actually inside the current.
+            if (dx!=0) b.vx+=dx>0 ? force : -force;
+            if (dy!=0) b.vy+=dy>0 ? force : -force;
         }
 
         // Semi-implicit Euler. Cargo stays parked until first contact, then falls freely.
@@ -1137,7 +1152,7 @@ class Body {
         let tipLine1 = [
             "Steer toward a gold crate with WASD or hold to fly.",
             "Planets pull your ship and cargo toward them.",
-            "Every glowing edge pushes you and your cargo inward.",
+            "Stay near the glow and the current pushes you inward.",
             "Orange dots trace the path of each moving obstacle.",
             "Some obstacles circle a planet along the dotted orbit.",
             "",
@@ -1157,7 +1172,7 @@ class Body {
         let tipLine2 = [
             "When the link turns cyan, press Space or tap Tether.",
             "Swing wide to keep the tether clear of the planet.",
-            "The glow changes with each chapter. Watch the gold ring.",
+            "Your ship and cargo each have their own timer.",
             "A hit breaks your tether and costs a hull point.",
             "Watch the trail to see which way they move.",
             "",
@@ -1177,7 +1192,7 @@ class Body {
         let tipLine3 = [
             "Tow the crate into the blue dock to deliver it.",
             "Hold Shift or Brake to slow down before a turn.",
-            "Turn inward before the ring fills to keep your speed.",
+            "Turn back before the gold ring around your ship fills.",
             "Wait for debris to pass, then cross behind it.",
             "Follow behind them and swing your cargo clear.",
             "",
@@ -1425,11 +1440,11 @@ class Body {
         // These are purely drawing coordinates. The simulation owns exposure and force.
         function RimX(edge, along, depth)
         {
-            return edge==0 ? along : (edge==1 ? 1280-depth : (edge==2 ? 1280-along : depth));
+            return edge==0 ? along : (edge==1 ? ArenaWidth-depth : (edge==2 ? ArenaWidth-along : depth));
         }
         function RimY(edge, along, depth)
         {
-            return edge==0 ? 84+depth : (edge==1 ? 84+along : (edge==2 ? 630-depth : 630-along));
+            return edge==0 ? ArenaTop+depth : (edge==1 ? ArenaTop+along : (edge==2 ? ArenaBottom-depth : ArenaBottom-along));
         }
         function RimPic(edge,sprite,along,depth,w,h,strength,tilt=0,tint="FFFFFF")
         {
@@ -1536,10 +1551,9 @@ class Body {
             let light=boss ? (rays>0 ? .59 : .81) : 1;
             for (let e=0;e<4;e++) {
                 let side=e%2==1;
-                let span=side ? 546 : 1280;
-                let depth=e==0 ? 213-tug.y : (e==1 ? tug.x-1148 : (e==2 ? tug.y-509 : 132-tug.x));
-                let focus=e==0 ? tug.x : (e==1 ? tug.y-84 : (e==2 ? 1280-tug.x : 630-tug.y));
-                let heat=depth>0 ? charge : 0;
+                let span=side ? ArenaBottom-ArenaTop : ArenaWidth;
+                let focus=e==0 ? tug.x : (e==1 ? tug.y-ArenaTop : (e==2 ? ArenaWidth-tug.x : ArenaBottom-tug.y));
+                let heat=CurrentDepth(tug,e)>0 ? charge : 0;
                 let t=clock+1.8+e*6.23+sector*1.17;
                 if (storm) IonStorm(e,span,t,focus,heat,light);
                 if (veil) AuroraVeil(e,span,t,light);

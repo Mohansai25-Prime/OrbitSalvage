@@ -79,7 +79,7 @@ A triple beep warns when debris gets close. Watch for orange dotted paths and fl
 
 **Learn to steer.** The first two sectors have calm edges. Planetary pull is lightest in Core and increases in the Outer Rim and The Rift. Orange dots mark the paths of moving debris.
 
-**Watch the gold ring.** From sector 3, a narrow band of light marks each edge. The ring around your tug tells you when to turn inward, even when the glow is still some distance away. Let it fill and the current slows the tug and pushes it back toward the center. Loose cargo responds independently. The current costs no hull points.
+**Watch the gold ring.** From sector 3, the current builds only when the center of your tug or a moving crate is within 60 game pixels of a glowing edge. Each has its own timer. Turn inward before the gold ring around your tug fills to keep your speed. Move away from the edge and the push stops immediately while the charge fades. The current costs no hull points.
 
 | Sectors | Solar current | Time before the push |
 | --- | --- | ---: |
