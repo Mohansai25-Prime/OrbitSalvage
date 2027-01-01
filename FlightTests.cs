@@ -71,8 +71,14 @@ class FlightTests : IBridge
     }
     int currentLayers=0;
     double channelMax=0;
-    int waveDots=0;
+    int waveDots=0, crests=0;
+    double surgeX=0, surgeY=0, brightest=0;
+    void ResetSurges() { brightest=0;crests=0;waveDots=0; }
     public void Draw(string s,double x,double y,double w,double h,double a,string t,double opacity){
+        if (s=="surge" && t=="FFF7CC") {
+            crests++;
+            if (opacity>brightest) { brightest=opacity; surgeX=x; surgeY=y; }
+        }
         if (s=="aurora") currentLayers|=1;
         if (s=="corona") currentLayers|=2;
         if (s=="arcA" || s=="arcB" || s=="arcC") {
@@ -85,6 +91,58 @@ class FlightTests : IBridge
     }
     public void Label(string t,double x,double y,int s,int font,string col,int align){}
     static void Check(bool ok,string s) {if(!ok) throw new Exception(s);}
+    static void SurgeChecks()
+    {
+        f=Pilot(0);
+        for (int level=0;level<Flight.Count;level++) {
+            StartFlight(level);
+            Body crate=f.cargo[0];
+            double peak=f.GraceTime()-.08;
+            f.tug.x=640; f.tug.y=350;
+            crate.x=400; crate.y=126; crate.exposure=peak;
+            backend.ResetSurges(); f.SolarFlow();
+            Check(backend.crests==0,"parked cargo");
+            crate.free=true; crate.banked=true;
+            backend.ResetSurges(); f.SolarFlow();
+            Check(backend.crests==0,"delivered cargo");
+            crate.banked=false;
+            for (int edge=0;edge<4;edge++) {
+                double along=214;
+                crate.x=f.RimX(edge,along,43); crate.y=f.RimY(edge,along,43);
+                crate.exposure=peak-.4;
+                backend.ResetSurges(); f.SolarFlow();
+                Check(backend.crests==0,"no premature flash");
+                crate.exposure=peak;
+                backend.ResetSurges(); f.SolarFlow();
+                Check(backend.crests==(level<2 ? 0 : 1),"single crate surge");
+                if (level<2) continue;
+                Check(backend.waveDots==0 && backend.brightest>.7,"surge precedes push");
+                Check(edge%2==0 ? backend.surgeX==crate.x : backend.surgeY==crate.y,"local crest position");
+                Check(crate.exposure==peak && f.tug.exposure==0,"render cannot change timers");
+                crate.exposure=f.GraceTime()+.30;
+                backend.ResetSurges(); f.SolarFlow();
+                Check(backend.crests==0 && backend.waveDots>0,"surge gives way to push");
+                crate.exposure=peak;
+                crate.x=f.RimX(edge,along,60); crate.y=f.RimY(edge,along,60);
+                backend.ResetSurges(); f.SolarFlow();
+                Check(backend.crests==0,"no residual surge outside the strip");
+            }
+            if (level<2) continue;
+            crate.x=532; crate.y=124; f.hook=crate;
+            f.tug.y=130; f.tug.exposure=peak-.4;
+            backend.ResetSurges(); f.SolarFlow();
+            Check(backend.crests==1 && backend.surgeX==crate.x,"independent tethered cargo timer");
+            f.tug.exposure=peak;
+            backend.ResetSurges(); f.SolarFlow();
+            Check(backend.crests==2,"simultaneous surges on one edge");
+            f.hook=null; crate.x=45;
+            backend.ResetSurges(); f.SolarFlow();
+            Check(backend.crests==3,"both sides of a corner plus ship");
+        }
+        backend.records.Clear();backend.cues.Clear();
+        Console.WriteLine("Local surge timing, direction and cargo independence passed.");
+    }
+
     static void CurrentChecks()
     {
         f=Pilot(0);
@@ -513,6 +571,7 @@ class FlightTests : IBridge
         RimChecks();
         HangarChecks();
         CurrentChecks();
+        SurgeChecks();
         RiftChecks();
         f=new Flight();f.Init(backend);f.Render();
         f.Action("map");f.Render();f.Action("guide");f.Render();f.Action("go");Ready();

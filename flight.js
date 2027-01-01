@@ -1152,7 +1152,7 @@ class Body {
         let tipLine1 = [
             "Steer toward a gold crate with WASD or hold to fly.",
             "Planets pull your ship and cargo toward them.",
-            "Stay near the glow and the current pushes you inward.",
+            "A bright surge warns of a push away from the edge.",
             "Orange dots trace the path of each moving obstacle.",
             "Some obstacles circle a planet along the dotted orbit.",
             "",
@@ -1192,7 +1192,7 @@ class Body {
         let tipLine3 = [
             "Tow the crate into the blue dock to deliver it.",
             "Hold Shift or Brake to slow down before a turn.",
-            "Turn back before the gold ring around your ship fills.",
+            "Turn inward before the gold ring fills.",
             "Wait for debris to pass, then cross behind it.",
             "Follow behind them and swing your cargo clear.",
             "",
@@ -1235,11 +1235,15 @@ class Body {
                 if (Math.sin(a)>=0) Flyby(x,y,a);
             } else if (sector==2) {
                 Pic("aurora",x+12*wave,y-45,317,55,0,"FFFFFF",.94);
-                Pic("filament",x,y-41,294,43,Math.PI,Gold,.48+.44*wave);
-                ShipArt(ship,x,y+10-wave*7,76,.22*wave);
+                let elapsed=(age+.68)%2.3;
+                let warning=Limit(elapsed-.3,0,1.55);
+                let shipY=y+27-31*SmoothRise(elapsed/.55)+31*SmoothRise((elapsed-1.3)/.57);
+                Surge(0,x,y-58-ArenaTop,warning,1,1-SmoothRise((elapsed-1.6)/.28));
+                ShipArt(ship,x,shipY,72,-.12-.18*wave);
                 for (let i=0;i<20;i++) {
                     let p=i*Math.PI/10;
-                    Pic("white",x+41*Math.sin(p),y+10-wave*7-41*Math.cos(p),8,3,p,Gold,i<10+9*wave ? 1 : .18);
+                    Pic("white",x+41*Math.sin(p),shipY-41*Math.cos(p),8,3,p,Gold,
+                        (i<20*warning ? 1 : .18)*(1-SmoothRise((warning-1)/.4)));
                 }
             } else if (sector==3) {
                 for (let i=-10;i<=10;i++) Pic("dot",x+i*11,y-i*3,3,3,0,Gold,.87);
@@ -1464,7 +1468,7 @@ class Body {
             DriftBand(e,"aurora",span,.64-u*1.36,49+6*Math.sin(.91*t),10+4*Math.cos(t),.45*light);
             DriftBand(e,"aurora",span,u,63+6*Math.cos(t*.63),15+3*Math.sin(t*1.23),.91*light);
         }
-        function CoronaLoops(e,span,t,focus,heat,light)
+        function CoronaLoops(e,span,t,light)
         {
             let boss=sector==Boss;
             DriftBand(e,"photosphere",span,t*.017,64,25,light*(boss ? .45 : .86));
@@ -1474,10 +1478,9 @@ class Body {
                 let phase=i*4.91+e*2.7, cycle=t*(.82+.16*Math.sin(phase))+phase;
                 let peak=.5+.5*Math.sin(cycle);
                 let x=span*(i+.46)/count+33*Math.cos(t*.56+phase);
-                let proximity=heat*Limit(1-Math.abs(focus-x)/180,0,1);
                 let w=135+53*Math.sin(phase+2.3)+23*peak;
-                let h=(16+18*peak+7*Math.cos(phase)+12*proximity)*(boss ? .97 : 1);
-                let a=light*(.19+.66*peak+.18*proximity);
+                let h=(16+18*peak+7*Math.cos(phase))*(boss ? .97 : 1);
+                let a=light*(.19+.66*peak);
                 let lean=.063*Math.sin(cycle+.5);
                 RimPic(e,"corona",x,2+h*.5,w,h,a,lean);
                 if (i%2==0) {
@@ -1493,7 +1496,7 @@ class Body {
             }
         }
         function ArcName(i) { return i%3==0 ? "arcA" : (i%3==1 ? "arcB" : "arcC"); }
-        function IonStorm(e,span,t,focus,heat,light)
+        function IonStorm(e,span,t,light)
         {
             DriftBand(e,"ionMist",span,.57+t*.025,55,20,.75*light);
             DriftBand(e,"ionMist",span,.23-t*.041,39,14,.48*light);
@@ -1501,15 +1504,14 @@ class Body {
             for (let i=0;i<count;i++) {
                 let seed=i*7.31+e*3.73;
                 let x=(i+.5)*span/count+17*Math.sin(t*.67+seed);
-                let charge=heat*Limit(1-Math.abs(focus-x)/215,0,1);
                 // Overlap fading channels instead of flashing an entire edge at once.
                 let cycle=t*(.78+.14*Math.sin(seed))+seed;
                 let channel=Math.floor(cycle);
                 let q=cycle-channel;
-                let v=7+4*Math.sin(t+seed)+charge*7;
+                let v=7+4*Math.sin(t+seed);
                 let glow=.5+.5*Math.sin(3*cycle);
                 RimPic(e,"halo",x,v+5,113,42,light*(.15+.33*glow),0,"897AFF");
-                let intensity=light*(.79+.20*Math.cos(seed+2.7*t)+charge*.20);
+                let intensity=light*(.79+.20*Math.cos(seed+2.7*t));
                 for (let j=0;j<2;j++) {
                     let envelope=j==0 ? 1-q : q;
                     let scale=50+6*Math.cos(t*1.7+seed+channel+j);
@@ -1518,25 +1520,82 @@ class Body {
                 }
             }
         }
-        function EdgeResponse(e,focus,charge,wave,veil,loops,storm)
+        function SmoothRise(u)
         {
-            // A local wave follows existing exposure. The rest of the rim stays narrow.
-            let hot=charge*charge;
-            RimPic(e,"halo",focus,12,332,76,.46*charge,0,Gold);
-            RimPic(e,"filament",focus,16+6*charge,324,46,.85*charge,0,Gold);
-            if (loops) RimPic(e,"corona",focus,22,156+42*charge,44+10*charge,hot*.89);
-            if (storm) RimPic(e,ArcName(e+1),focus,35,240,74,.86*hot);
+            u=Limit(u,0,1);
+            return u*u*(3-2*u);
+        }
+
+        // Draw in the local frame of one edge. The tutorial uses the same crest
+        // with a different baseline. Only the simulation decides when to push.
+        function Surge(e,along,baseline,exposure,scale,light)
+        {
+            let left=GraceTime()-exposure;
+            let charge=Limit(exposure/GraceTime(),0,1);
+            let gather=SmoothRise(charge);
+            // Peak 80 ms before the impulse, then spread along the rim and cool.
+            let flare=SmoothRise((.36-left)/.28)*(1-SmoothRise((.08-left)/.32));
+            let release=SmoothRise(-left/.38);
+            let power=light*(.76*gather+.24*SmoothRise(exposure/.14))*(1-.84*release);
+            let boss=sector==Boss, veil=sector<PageSize || boss;
+            let loops=(sector>=PageSize && sector<Rift) || boss, storm=sector>=Rift;
+            let hue=veil ? Aqua : (loops ? "FF872F" : "B09AFF");
+            let width=(240-64*gather+94*release)*scale;
+            let height=(15+21*gather+25*flare-16*release)*scale;
+            let baseY=baseline+6;
+            RimPic(e,"halo",along,baseY+9,width*1.16,height*1.68,.69*power,0,hue);
+            RimPic(e,"filament",along,baseY+6,width*1.2,28,.85*power,0,Gold);
+            if (loops) RimPic(e,"corona",along,baseY+height*.49,width*.88,height*1.07,.89*power);
+            if (storm) RimPic(e,ArcName(e+1),along,baseY+height*.51,width*1.08,height,.95*power);
+
+            // A colored fold lifts first, then a much tighter white-hot ridge.
+            let tilt=.044*Math.sin(9*exposure+e);
+            RimPic(e,"surge",along,baseY+height*.5,width,height,power,tilt,hue);
+            RimPic(e,"surge",along,baseY+height*.39,width*1.14,height*.78,flare*.94*light,-tilt,"FFF7CC");
+            for (let s=-1;s<=1;s+=2) {
+                let x=along+s*width*(.46-.23*gather);
+                let y=baseY+height*(.15+.28*gather);
+                let lean=-s*(.07+.42*gather);
+                RimPic(e,"halo",x,y,84*scale,33,power*.78,lean,Gold);
+                RimPic(e,"halo",x,y,71*scale,11,light*flare,lean,"FFF4C0");
+                RimPic(e,"dot",x,y,9*scale,3.7,light*flare,lean,White);
+                // Hot sparks peel off just outside the silhouette before the push.
+                for (let j=0;j<3;j++) {
+                    let u=Limit((.36-left)*3-.085*j,0,1);
+                    let side=scale*(27+j*8+38*u);
+                    let lift=scale*(15+(33-7*j)*u+8*Math.sin(u*Math.PI));
+                    RimPic(e,"dot",along+s*side,baseY+lift,12-6*u,2.1,
+                        light*Math.sin(u*Math.PI),s*(.96-.49*u-.17*j),j==1 ? Gold : White);
+                }
+                // Accelerating sparks converge on the two shoulders of the crest.
+                for (let i=0;i<4;i++) {
+                    let phase=(exposure*1.41+.61*gather+i*.27+s*.13+1)%1;
+                    let dx=width*(.54-.39*phase), dy=height*(.11+.35*phase*phase);
+                    RimPic(e,"dot",along+s*dx,baseY+dy,4+8*phase,2,
+                        power*Math.sin(Math.PI*phase),-s*.51*phase*phase,i%2==0 ? White : Gold);
+                }
+            }
+        }
+        function EdgeResponse(e,b,light)
+        {
+            let depth=CurrentDepth(b,e);
+            if (b.exposure<=0 || depth<=0) return;
+            light*=.5+.5*SmoothRise(depth/5);
+            let along=e==0 ? b.x : (e==1 ? b.y-ArenaTop : (e==2 ? ArenaWidth-b.x : ArenaBottom-b.y));
+            let scale=b==tug ? 1 : .81;
+            Surge(e,along,0,b.exposure,scale,light);
+            let wave=(b.exposure-GraceTime())/.55;
             if (wave<=0 || wave>=1) return;
-            let intensity=Math.sin(Math.PI*wave);
-            let width=96+255*wave, y=15+67*wave;
-            if (veil) RimPic(e,"filament",focus,y,width*1.12,47,intensity*.82,0,Aqua);
-            if (loops) RimPic(e,"corona",focus,y-14,width,40,intensity*.8);
-            if (storm) RimPic(e,"orbit",focus,-8,width,y*2.26,intensity*.76,0,"B5D9FF");
+            let intensity=Math.sin(Math.PI*wave)*light;
+            let width=(96+255*wave)*scale, y=15+67*wave;
+            if (sector<PageSize || sector==Boss) RimPic(e,"filament",along,y,width*1.12,47,intensity*.82,0,Aqua);
+            if ((sector>=PageSize && sector<Rift) || sector==Boss) RimPic(e,"corona",along,y-14,width,40,intensity*.8);
+            if (sector>=Rift) RimPic(e,"orbit",along,-8,width,y*2.26,intensity*.76,0,"B5D9FF");
             for (let i=-7;i<=7;i++) {
                 let u=i/7.0;
                 let radius=wave*(64+18*Math.cos(9*i));
                 let angle=1.07*u;
-                RimPic(e,"dot",focus+Math.sin(angle)*radius,10+Math.cos(angle)*radius,2.2,9-6*wave,
+                RimPic(e,"dot",along+Math.sin(angle)*radius*scale,10+Math.cos(angle)*radius,2.2,9-6*wave,
                     intensity*.86,-angle,i%2==0 ? White : Gold);
             }
         }
@@ -1552,23 +1611,25 @@ class Body {
             for (let e=0;e<4;e++) {
                 let side=e%2==1;
                 let span=side ? ArenaBottom-ArenaTop : ArenaWidth;
-                let focus=e==0 ? tug.x : (e==1 ? tug.y-ArenaTop : (e==2 ? ArenaWidth-tug.x : ArenaBottom-tug.y));
-                let heat=CurrentDepth(tug,e)>0 ? charge : 0;
                 let t=clock+1.8+e*6.23+sector*1.17;
-                if (storm) IonStorm(e,span,t,focus,heat,light);
+                if (storm) IonStorm(e,span,t,light);
                 if (veil) AuroraVeil(e,span,t,light);
-                if (loops) CoronaLoops(e,span,t,focus,heat,light);
-                if (heat>0) EdgeResponse(e,focus,charge,wave,veil,loops,storm);
+                if (loops) CoronaLoops(e,span,t,light);
+                // Each moving object has its own countdown, including unhooked crates.
+                for (let i=0;i<total;i++) {
+                    let b=cargo[i];
+                    if (b.free && !b.banked) EdgeResponse(e,b,light);
+                }
+                EdgeResponse(e,tug,light);
                 let count=side ? 9 : 19;
                 for (let i=0;i<count;i++) {
                     let u=(t*(.47+.09*(i%4))+i*.381)%1;
                     let along=span*((.91+i*.61803+.044*Math.sin(i*1.75+t*.58))%1);
-                    let local=heat*Limit(1-Math.abs(along-focus)/175,0,1);
-                    let v=6+(27+8*Math.cos(i)+local*23)*u;
-                    let tint=local>.28 ? "FFE699" : (boss ? PowerColor(i%4) : (veil ? "84FFDD" : (loops ? "FFB163" : "BFC8FF")));
+                    let v=6+(27+8*Math.cos(i))*u;
+                    let tint=(boss ? PowerColor(i%4) : (veil ? "84FFDD" : (loops ? "FFB163" : "BFC8FF")));
                     let lean=.69*Math.cos(i+t*.8);
-                    let alpha=(.46+.46*local)*Math.sin(u*Math.PI);
-                    RimPic(e,"dot",along,v,2.3+local,3+4*u+5*local,alpha,lean,tint);
+                    let alpha=.46*Math.sin(u*Math.PI);
+                    RimPic(e,"dot",along,v,2.3,3+4*u,alpha,lean,tint);
                 }
             }
             if (charge>.17 && EdgeDepth(tug)>0) {

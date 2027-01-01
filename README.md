@@ -79,7 +79,7 @@ A triple beep warns when debris gets close. Watch for orange dotted paths and fl
 
 **Learn to steer.** The first two sectors have calm edges. Planetary pull is lightest in Core and increases in the Outer Rim and The Rift. Orange dots mark the paths of moving debris.
 
-**Watch the gold ring.** From sector 3, the current builds only when the center of your tug or a moving crate is within 60 game pixels of a glowing edge. Each has its own timer. Turn inward before the gold ring around your tug fills to keep your speed. Move away from the edge and the push stops immediately while the charge fades. The current costs no hull points.
+**Watch the gold ring.** From sector 3, the current builds only when the center of your tug or a moving crate is within 60 game pixels of a glowing edge. Each has its own timer. Look for strands gathering right beside the tug or crate. A bright crest peaks just before that object gets pushed inward. Tethered and drifting cargo can trigger separate surges, even on the same edge. Turn inward before the gold ring around your tug fills to keep your speed. Move away from the edge and the push stops immediately while the charge fades. The current costs no hull points.
 
 | Sectors | Solar current | Time before the push |
 | --- | --- | ---: |
@@ -89,7 +89,7 @@ A triple beep warns when debris gets close. Watch for orange dotted paths and fl
 | 13–17 | **Ion Storm** sends branching arcs through violet haze. | 0.75 s |
 | 18 | All three effects overlap and dim as the Warden aims. | 0.75 s |
 
-[![A gold ring fills as the tug approaches the Aurora Veil in Twin wells](current.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
+[![A local surge rises from the Aurora Veil just before the tug is pushed back in Twin wells](current.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
 
 **Core (01–06)** starts with a single crate and builds up to a run between three gravity wells. Unprotected impacts with debris or hard landings on planets break the tether and cost one hull point. Each sector awards one star for delivery, one for finishing at or under par and one for keeping all three hull points. Going over par never ends a run.
 
@@ -153,7 +153,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 After editing the shared C# rules, run `python3 sync_web.py` to refresh the browser logic. This [small translator](sync_web.py) handles the syntax used by this project. Review its output when adding new language features. Run `python3 build_offline.py` after web or asset changes to rebuild the standalone game ZIP. Both scripts use the Python standard library.
 
-Run the standalone [flight checks](FlightTests.cs) with Mono. They test tutorial timing, per-mechanic preferences, replay from pause, sound cues, engine response, muting, tether range and obstruction, damage protection, restart, pause, scoring, persistence, scanner rules, wind, timed docks, star milestones, equipment, power effects and recharge times. The tests fly a complete route through every sector and require three stars on each route. They also cover solar current visuals, edge forces, temporary equipment, powered scans, boss targeting and the final victory.
+Run the standalone [flight checks](FlightTests.cs) with Mono. They test tutorial timing, per-mechanic preferences, replay from pause, sound cues, engine response, muting, tether range and obstruction, damage protection, restart, pause, scoring, persistence, scanner rules, wind, timed docks, star milestones, equipment, power effects and recharge times. The tests fly a complete route through every sector and require three stars on each route. They also cover the timing and position of solar surges for the ship and cargo, edge forces, temporary equipment, powered scans, boss targeting and the final victory.
 
 ```sh
 mcs -out:FlightTests.exe Assets/Flight.cs Assets/Display.cs FlightTests.cs
