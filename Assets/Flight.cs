@@ -41,6 +41,10 @@ namespace OrbitSalvage
         public double windX = 0, wind = 0, openFor = 0, closedFor = 0, nextAdvice = 0;
         public const double WindRadius = 90;
         public const int FirstCurrent = 2;
+        // Fixed playfield coordinates, shared with the rim artwork. Keep the trigger
+        // stable as the glow flickers. Measure from each ship or crate center.
+        public const double ArenaWidth=1280, ArenaTop=84, ArenaBottom=630;
+        public const double CurrentMargin=60;
         public double GravityScale() { return sector<PageSize ? .70 : (sector<Rift ? .80 : .85); }
         public bool HasCurrent() { return sector>=FirstCurrent; }
         public double GraceTime() { return sector<PageSize ? 1.0 : (sector<Rift ? .85 : .75); }
@@ -630,21 +634,32 @@ namespace OrbitSalvage
 
         // A short pass is safe. Lingering lets the solar return current catch the
         // ship and each loose crate independently, even with the engines at full burn.
+        public double CurrentDepth(Body b,int edge)
+        {
+            double distance=edge==0 ? b.y-ArenaTop : (edge==1 ? ArenaWidth-b.x :
+                (edge==2 ? ArenaBottom-b.y : b.x));
+            return Math.Max(0,CurrentMargin-distance);
+        }
         public double EdgeDepth(Body b)
         {
-            return Math.Max(0,Math.Max(Math.Abs(b.x-640)-508,Math.Abs(b.y-361)-148));
+            return Math.Max(Math.Max(CurrentDepth(b,0),CurrentDepth(b,2)),
+                            Math.Max(CurrentDepth(b,1),CurrentDepth(b,3)));
         }
         public void ReturnCurrent(Body b,double dt)
         {
             if (!HasCurrent()) return;
-            double depth=EdgeDepth(b), grace=GraceTime();
+            double dx=CurrentDepth(b,3)-CurrentDepth(b,1);
+            double dy=CurrentDepth(b,0)-CurrentDepth(b,2);
+            double depth=Math.Max(Math.Abs(dx),Math.Abs(dy)), grace=GraceTime();
             b.exposure=Limit(b.exposure+(depth>0 ? 1 : -2)*dt,0,grace+.55);
             if (depth<=0 || b.exposure<=grace) return;
             double braking=1-Limit((b.exposure-grace)*2,0,1)*dt*7;
             b.vx*=braking; b.vy*=braking;
             double force=Limit((b.exposure-grace)/.5,0,1)*dt*(sector<PageSize ? 2350 : 2800);
-            b.vx+=force*Limit((640-b.x-508)/54,0,1)-force*Limit((b.x-640-508)/54,0,1);
-            b.vy+=force*Limit((361-b.y-148)/54,0,1)-force*Limit((b.y-361-148)/54,0,1);
+            // The remaining strip was already at full spatial strength. Retain the
+            // time ramp and push only on axes actually inside the current.
+            if (dx!=0) b.vx+=dx>0 ? force : -force;
+            if (dy!=0) b.vy+=dy>0 ? force : -force;
         }
 
         // Semi-implicit Euler. Cargo stays parked until first contact, then falls freely.

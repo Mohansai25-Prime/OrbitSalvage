@@ -361,7 +361,7 @@ namespace OrbitSalvage
         public string[] tipLine1 = {
             "Steer toward a gold crate with WASD or hold to fly.",
             "Planets pull your ship and cargo toward them.",
-            "Every glowing edge pushes you and your cargo inward.",
+            "Stay near the glow and the current pushes you inward.",
             "Orange dots trace the path of each moving obstacle.",
             "Some obstacles circle a planet along the dotted orbit.",
             "",
@@ -381,7 +381,7 @@ namespace OrbitSalvage
         public string[] tipLine2 = {
             "When the link turns cyan, press Space or tap Tether.",
             "Swing wide to keep the tether clear of the planet.",
-            "The glow changes with each chapter. Watch the gold ring.",
+            "Your ship and cargo each have their own timer.",
             "A hit breaks your tether and costs a hull point.",
             "Watch the trail to see which way they move.",
             "",
@@ -401,7 +401,7 @@ namespace OrbitSalvage
         public string[] tipLine3 = {
             "Tow the crate into the blue dock to deliver it.",
             "Hold Shift or Brake to slow down before a turn.",
-            "Turn inward before the ring fills to keep your speed.",
+            "Turn back before the gold ring around your ship fills.",
             "Wait for debris to pass, then cross behind it.",
             "Follow behind them and swing your cargo clear.",
             "",
@@ -649,11 +649,11 @@ namespace OrbitSalvage
         // These are purely drawing coordinates. The simulation owns exposure and force.
         public double RimX(int edge, double along, double depth)
         {
-            return edge==0 ? along : (edge==1 ? 1280-depth : (edge==2 ? 1280-along : depth));
+            return edge==0 ? along : (edge==1 ? ArenaWidth-depth : (edge==2 ? ArenaWidth-along : depth));
         }
         public double RimY(int edge, double along, double depth)
         {
-            return edge==0 ? 84+depth : (edge==1 ? 84+along : (edge==2 ? 630-depth : 630-along));
+            return edge==0 ? ArenaTop+depth : (edge==1 ? ArenaTop+along : (edge==2 ? ArenaBottom-depth : ArenaBottom-along));
         }
         public void RimPic(int edge,string sprite,double along,double depth,double w,double h,double strength,double tilt=0,string tint="FFFFFF")
         {
@@ -760,10 +760,9 @@ namespace OrbitSalvage
             double light=boss ? (rays>0 ? .59 : .81) : 1;
             for (int e=0;e<4;e++) {
                 bool side=e%2==1;
-                double span=side ? 546 : 1280;
-                double depth=e==0 ? 213-tug.y : (e==1 ? tug.x-1148 : (e==2 ? tug.y-509 : 132-tug.x));
-                double focus=e==0 ? tug.x : (e==1 ? tug.y-84 : (e==2 ? 1280-tug.x : 630-tug.y));
-                double heat=depth>0 ? charge : 0;
+                double span=side ? ArenaBottom-ArenaTop : ArenaWidth;
+                double focus=e==0 ? tug.x : (e==1 ? tug.y-ArenaTop : (e==2 ? ArenaWidth-tug.x : ArenaBottom-tug.y));
+                double heat=CurrentDepth(tug,e)>0 ? charge : 0;
                 double t=clock+1.8+e*6.23+sector*1.17;
                 if (storm) IonStorm(e,span,t,focus,heat,light);
                 if (veil) AuroraVeil(e,span,t,light);
