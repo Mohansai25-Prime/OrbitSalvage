@@ -1,6 +1,6 @@
 # Orbit Salvage
 
-Pilot a salvage tug through twelve sectors. Tow gold crates to the cyan dock or release them mid-swing and let gravity finish the delivery.
+Fly 18 sectors with a magnetic tether. Swing cargo past orbiting debris, time your powers and turn salvaged cores into weapons against the Warden.
 
 **[Play in your browser](https://mohansai25-prime.github.io/OrbitSalvage/)** · [Download the Unity project](https://github.com/Mohansai25-Prime/OrbitSalvage/archive/refs/heads/main.zip) · [Play offline](https://mohansai25-prime.github.io/OrbitSalvage/OrbitSalvage-Offline.zip)
 
@@ -22,8 +22,9 @@ Choose **Launch mission**. Hold the left mouse button over the gold crate. When 
 | Retry the sector | R |
 | Audio mix | V or the Audio button |
 | Mute or restore both channels | M |
-| Choose Core or Outer Rim on the title screen or map | Left or right arrow |
-| Launch a card from the current map page | 1–6, in reading order |
+| Switch between Core, Outer Rim and The Rift on the map | Left or right arrow |
+| Choose a card from the current map page | 1–6, in reading order |
+| Change ships during a Rift briefing and launch | Left or right arrow, then Enter |
 | Launch a Core sector directly from the title screen | 1–6 |
 
 On a phone, turn the screen sideways, hold to steer and tap **Tether** or **Release**. To play without a connection, extract the offline ZIP and open the HTML file in a browser.
@@ -41,7 +42,7 @@ From the title screen, map or mission result, open **Hangar**. Select one ship a
 | 3 | Harpoon | Reach crates about 35% farther away and stretch the cable farther before it snaps. |
 | 6 | Overdrive | Gain 65% more thrust and 45% more top speed for 3 seconds. Leave room to brake. |
 | 10 | Kestrel | Fly 18% faster with stronger brakes. |
-| 14 | Null Field | Ignore planetary pull and solar wind for 5 seconds. Solid obstacles still block the path. |
+| 14 | Null Field | Cancel planetary pull and blue wind lanes for 5 seconds. Solid obstacles still block the path. |
 | 18 | Titan | Absorb the first unshielded hit each flight without losing a hull point. |
 | 24 | Stasis | Slow debris by 85% and force the dock open for 4 seconds. Scans still count. |
 | 30 | Fast recharge | Shorten the wait after a power ends from 10 seconds to 7. |
@@ -53,7 +54,7 @@ Use **E** or tap the power button during flight. The timer shows how long the ef
 
 ## Music and sound effects
 
-**Ion Drift** is an original 96-second synthwave loop. A bass pulse and shimmering arpeggios carry through all twelve sectors. In the browser, press a key, click or tap inside the game to start audio.
+**Ion Drift** is an original 96-second synthwave loop. A bass pulse and shimmering arpeggios carry through all 18 sectors. In the browser, press a key, click or tap inside the game to start audio.
 
 Open **Audio mix** from the title screen, choose **Audio** during flight or press **V**. The flight clock stops while you adjust the sliders. Set **Music** and **SFX** independently, use **Test SFX** to hear the tractor beam, then select **Done**. The game remembers each level on this device, including zero. **M** mutes both channels without changing the mix.
 
@@ -62,13 +63,15 @@ The engine rises in pitch as you accelerate and drops under a towing load. Liste
 
 A triple beep warns when debris gets close. Watch for orange dotted paths and flashing brackets around lava, ice and crystal asteroids or satellite wrecks.
 
-## Twelve sectors
+## The 18 sectors
+
+**Watch the flight paths.** Orange dots mark patrols and orbits. Some debris circles clockwise while other pieces move in the opposite direction. Blue arrows at the edge mark a return current. You can skim it for a turn, but after 0.65 seconds it slows you down and pushes you inward. Loose crates feel it too. Cut back toward the center to shake it off.
 
 **Core (01–06)** starts with a single crate and builds up to a run between three gravity wells. Unprotected impacts with debris or hard landings on planets break the tether and cost one hull point. Each sector awards one star for delivery, one for finishing at or under par and one for keeping all three hull points. Going over par never ends a run.
 
 [![Last orbit, the sixth sector, with three planets and drifting space debris](flight.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
 
-**Outer Rim (07–12)** starts after sector 6. You can also select **Outer Rim** on the title screen to play any of the new missions immediately. Best times and stars stay on this device, including records from the original six sectors.
+**Outer Rim (07–12)** starts after sector 6. You can also select **Outer Rim** on the title screen to fly any mission in the second chapter. Best times and stars stay on this device, including records from the original six sectors.
 
 | Sector | Flight plan | Par |
 | --- | --- | ---: |
@@ -77,9 +80,30 @@ A triple beep warns when debris gets close. Watch for orange dotted paths and fl
 | 09 · Ion tide | Enter the blue lane high. The downdraft pushes the tug and loose cargo toward the lower edge. | 50s |
 | 10 · Pulse lock | Scan the cargo, then meet the dock during a 3.6-second opening. The outer ticks count down to the next change. | 54s |
 | 11 · Crossfire | Enter the current low to counter the updraft. Avoid the debris on both sides of the scanner and aim for a 3.1-second opening. | 55s |
-| 12 · Event horizon | Recover four crates between three planets and four moving obstacles. The strongest current and fastest dock leave a 2.5-second opening. | 69s |
+| 12 · Event horizon | Recover four crates between three planets and four moving obstacles. Fight the current and intercept the dock during a 2.5-second opening. | 69s |
 
 [![Event horizon with a solar current, violet cargo scanner and timed moving dock](outer-rim.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
+
+**The Rift (13–18)** starts after Event horizon. You can also choose **The Rift** on the title screen or press the right arrow twice. Each briefing offers a ship and a mission power. If you have yet to unlock either, you can borrow it for that flight. Your saved Hangar selection stays intact. Switch to another unlocked ship in sectors 14–18. Collect up to 54 stars across the three chapters.
+
+[![The Rift mission map with recommended ships and the final boss](rift.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
+
+| Sector | Suggested equipment | Flight plan | Par |
+| --- | --- | --- | ---: |
+| 13 · Periapsis | Harpoon + Shield | Brake as the cyan link appears. Catch each parked crate from 166–220 pixels away. Shield lets you cross the orbital paths safely. | 36s |
+| 14 · Burn window | Kestrel + Overdrive | Activate Overdrive while the crate passes through the scanner. Brake before the moving dock. | 39s |
+| 15 · Ion shear | Harpoon + Null field | Enter low. Use Null field to tow cargo back across the updraft before the current breaks the tether. | 46s |
+| 16 · Time lock | Titan + Stasis | Scan first, then activate Stasis to open the dock for four seconds. | 45s |
+| 17 · Eclipse | Kestrel + Shield | Shield just before the laser wall, catch a crate and cross back. Scan it and aim for a 2.1-second opening. | 55s |
+| 18 · The Warden | Titan + Shield | Swing three cores into the boss to break its armor. Dodge between shots. | 49s |
+
+Delivering a crate in sectors 14–17 recharges your power immediately.
+
+### The Warden
+
+Each dashed line marks a laser shot. Once the Warden locks on, turn across the line or use Shield. The boss fires more beams and gives you less time to dodge after each hit. Release a gold core toward the Warden or tow it straight into the target with Shield active. If you miss, catch the core again.
+
+[![The Warden locks a laser onto a Titan towing a core in sector 18](warden.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
 
 ## Open in Unity
 
@@ -105,7 +129,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 After editing the shared C# rules, run `python3 sync_web.py` to refresh the browser logic. This [small translator](sync_web.py) handles the syntax used by this project. Review its output when adding new language features. Run `python3 build_offline.py` after web or asset changes to rebuild the standalone game ZIP. Both scripts use the Python standard library.
 
-Run the standalone [flight checks](FlightTests.cs) with Mono. They test sound cues, engine response, muting, tether range and obstruction, damage protection, restart, pause, scoring, persistence, scanner rules, wind, timed docks, star milestones, equipment, power effects and recharge times. The tests fly a complete route through every sector and require three stars on each Outer Rim route.
+Run the standalone [flight checks](FlightTests.cs) with Mono. They test sound cues, engine response, muting, tether range and obstruction, damage protection, restart, pause, scoring, persistence, scanner rules, wind, timed docks, star milestones, equipment, power effects and recharge times. The tests fly a complete route through every sector and require three stars on each route. They also cover edge currents, temporary equipment, powered scans, boss targeting and the final victory.
 
 ```sh
 mcs -out:FlightTests.exe Assets/Flight.cs Assets/Display.cs FlightTests.cs
@@ -114,4 +138,4 @@ mono FlightTests.exe
 
 ## Credits
 
-Created by Mohan Sai Koppisetti with AI assistance. The title art, upgraded ships and debris were generated for Orbit Salvage. The starter ship, planets and interface effects were created procedurally. The original soundtrack and effects were created with AI assistance. The effects layer electronic sweeps with mechanical impacts and plasma noise. [Space Grotesk](Assets/Resources/space-grotesk-OFL.txt), [DM Mono](Assets/Resources/dm-mono-OFL.txt) and [Montserrat](Assets/Resources/montserrat-OFL.txt) are included under their SIL Open Font Licenses.
+Created by Mohan Sai Koppisetti with AI assistance. The title art, upgraded ships, Warden and debris were generated for Orbit Salvage. The starter ship, planets and interface effects were created procedurally. The original soundtrack and effects were created with AI assistance. The effects layer electronic sweeps with mechanical impacts and plasma noise. [Space Grotesk](Assets/Resources/space-grotesk-OFL.txt), [DM Mono](Assets/Resources/dm-mono-OFL.txt) and [Montserrat](Assets/Resources/montserrat-OFL.txt) are included under their SIL Open Font Licenses.

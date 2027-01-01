@@ -74,39 +74,60 @@ class FlightTests : IBridge
     }
     public void Label(string t,double x,double y,int s,int font,string col,int align){}
     static void Check(bool ok,string s) {if(!ok) throw new Exception(s);}
-    static void Steer(int x,int y,int distance=35,bool grab=false)
+    static void RiftChecks()
     {
-        for (int i=0;i<1440 && f.state==Flight.Playing;i++) {
-            if (grab && f.Nearest()!=null) {f.Toggle(); return;}
-            double dx=x-f.tug.x,dy=y-f.tug.y;
-            if (!grab && f.Dist(dx,dy)<distance) return;
-            // Only normal thrust and brake inputs, no changes to object positions.
-            double vx=dx*4-f.tug.vx,vy=dy*4-f.tug.vy;
-            f.Tick(vx/155,vy/155,false);
-            if(i%24==0)f.Render();
+        f=Pilot(0);
+        f.Action("right");f.Action("right");f.Render();
+        Check(f.mapFirst==12,"Rift page");
+        f.Action("go");Check(f.state==Flight.Briefing,"flight plan");f.Action("go");
+        Check(f.ship==1 && f.HasPower(),"loaner equipment");
+        Body b=f.cargo[0];
+        f.tug.x=b.x-141;f.tug.y=b.y;Check(f.Nearest()==null,"too close");
+        f.tug.x=b.x-201;Check(f.Nearest()==b,"ranged lock");
+        double x=f.DebrisX(0),y=f.DebrisY(0);
+        f.debrisClock=1;
+        Check(x!=f.DebrisX(0) && y!=f.DebrisY(0) && f.hazards[0].spin*f.hazards[1].spin<0,"opposing orbits");
+        f.Start(13);f.Action("go");
+        b=f.cargo[0];b.x=f.scanner.x;b.y=f.scanner.y;
+        f.CheckDelivery(b);Check(!b.scanned,"boost required");
+        f.Action("power");f.CheckDelivery(b);Check(b.scanned,"boost scanned");
+        f.Start(14);f.Action("go");b=f.cargo[0];f.hook=b;
+        b.x=f.windX+80;f.CheckDelivery(b);
+        Check(b.x>f.windX+90 && f.hook==null,"ion current releases link");
+        f.Start(15);f.Action("go");Check(!f.DockOpen(),"locked dock");
+        f.Activate();Check(f.DockOpen(),"stasis entry");
+        f.Start(16);f.Action("go");f.tug.x=720;f.tug.y=130;f.Tick(.2,0,false);
+        Check(f.lives==2,"laser damages hull");
+        f.Start(17);f.Action("go");f.underway=true;
+        for (int n=0;n<3;n++) {
+            f.clock=f.nextVolley;f.Attack();f.Render();
+            Check(f.rays==n+1 && !f.Firing(),"attack telegraph");
+            f.Action("back");double t=f.clock;f.Advance(.1,1,0,false);
+            Check(f.clock==t,"pause attack");f.Action("go");
+            f.clock=f.fireAt;f.Attack();f.Render();
+            Check(f.Firing() && f.armor==0,"beam fires");
+            b=f.cargo[n];b.x=f.dock.x;b.y=f.dock.y;
+            f.CheckDelivery(b);Check(f.paid==n,"unarmed cargo");
+            b.thrown=true;f.CheckDelivery(b);f.CheckDelivery(b);
+            Check(f.paid==n+1 && f.rays==0,"one plate per core");
         }
-    }
-    static void Fly(int i)
-    {
-        f.Start(i);
-        int[][] routes={
-          new int[]{860,310, 145,342},
-          new int[]{1030,512, 1080,245, 1010,527, 615,565, 143,465},
-          new int[]{787,141, 328,134, 175,208, 325,135, 675,129, 1125,350, 975,565, 594,591, 182,516, 540,586, 930,566,1125,348},
-          new int[]{645,135, 1020,210, 619,134, 150,224, 213,540, 548,566, 990,530, 574,566, 209,544, 151,222},
-          new int[]{1092,155, 690,184, 944,148, 1125,454, 1087,145, 571,136, 165,184, 223,501, 612,579, 905,592, 1125,454, 794,593, 185,522, 646,584, 938,588, 1125,454},
-          new int[]{648,350, 140,371, 666,352, 812,141, 1135,185, 797,135, 614,343, 140,371, 648,361, 812,583, 1130,538, 824,589, 652,347, 140,371}
-        };
-        int[] r=routes[i];
-        for(int j=0;j<r.Length && f.state==Flight.Playing;j+=2) {
-            bool grab=false;
-            for(int k=0;k<f.total;k++) if(!f.cargo[k].banked && !f.cargo[k].free && f.cargo[k].x==r[j] && f.cargo[k].y==r[j+1]) grab=true;
-            Steer(r[j],r[j+1],f.Dist(r[j]-f.dock.x,r[j+1]-f.dock.y)<20 ? 8 : 30, grab);
+        Check(f.state==Flight.Won && f.shots==3,"boss destroyed");
+        f.Action("go");Check(f.ship==0 && f.TotalStars()==3,"return loaner");
+        f.Start(0);
+        for(int i=0;i<4;i++) {
+            int dx=i==0 ? 1 : (i==1 ? -1 : 0), dy=i==2 ? 1 : (i==3 ? -1 : 0);
+            b=new Body(640+585*dx,361+228*dy);
+            f.ReturnCurrent(b,.1);Check(b.vx==0 && b.vy==0,"safe skim");
+            for (int k=0;k<130;k++) f.ReturnCurrent(b,Flight.Step);
+            Check(b.vx*dx+b.vy*dy<0,"flow turns inward");
         }
-        f.Render();
-        Console.WriteLine("Sector {0}: {1}/{2}, hull {3}, time {4}, stars {5}",i+1,f.paid,f.total,f.lives,f.TimeText(f.clock),f.rating);
-        Check(f.state==Flight.Won && f.paid==f.total && f.best[i]>0, "sector cannot be cleared");
+        f.tug.x=180;f.tug.y=120;
+        for (int i=0;i<168;i++) f.Tick(1,-1,false);
+        Check(f.tug.y>180 && f.lives==3,"edge shortcut interrupted without impact");
+        backend.records.Clear();backend.cues.Clear();
+        Console.WriteLine("Rift missions, Warden and return current checks passed.");
     }
+
     static void RimChecks()
     {
         backend.records["time5"]=3815;
@@ -155,41 +176,100 @@ class FlightTests : IBridge
 
     // Waypoints use the same steering and auto-brake as pointer input.
     // Negative commands track dynamic targets or hold position for a patrol to pass.
-    const int Link=-1, Scan=-2, Dock=-3, Hold=-4;
-    static void FlyRim(int sector)
+    const int Link=-1, Scan=-2, Dock=-3, Hold=-4, Power=-5, Recharge=-6, Release=-7;
+    static void Fly(int sector)
     {
         int[][] routes={
-            new int[]{Link,2, Scan,0, Hold,116, Dock,0,
-                      625,383, 960,375, 1027,434, Link,0, 953,365, Scan,0, Hold,18, Dock,0,
-                      596,370, Link,1, Hold,22, Hold,115, 652,436, Scan,0, Dock,0},
-            new int[]{833,439, Link,2, 733,427, Hold,149, Hold,160, Dock,0,
-                      852,486, 499,547, Link,1, 227,591, 500,559, 767,595, Dock,0,
-                      928,135, 683,127, Link,0, 675,129, 933,131, Dock,0},
-            new int[]{465,184, 738,226, Link,2, 545,322, 424,210, Dock,0,
-                      479,211, 711,173, 785,124, Link,0, Hold,141, 794,124, 520,168, 352,222, Hold,89, Dock,0,
-                      247,567, 555,574, Link,1, 502,578, 236,558, Dock,0},
-            new int[]{928,474, 649,260, Link,2, Scan,0, Dock,0,
-                      638,502, 390,532, Link,1, 490,534, Hold,162, Scan,0, Dock,0,
-                      698,392, Hold,80, 522,140, Link,0, 559,142, Scan,0, Dock,0},
-            new int[]{531,191, 677,413, Link,2, Scan,0, Hold,79, Hold,156, Dock,0,
-                      486,340, 767,148, 863,137, Link,0, 862,146, Scan,0, Dock,0,
-                      Hold,165, 488,353, 711,507, Link,1, 793,563, Scan,0, Dock,0},
-            new int[]{836,352, Hold,80, Hold,53, Link,3, Scan,0, 885,350, Dock,0,
-                      850,354, 675,348, Link,2, Scan,0, 896,354, Dock,0,
-                      1126,391, 835,349, 548,165, 403,126, 310,128, Link,0, 166,356, 363,366, Scan,0, 896,352, Dock,0,
-                      865,353, 650,347, 454,543, Link,1, 482,531, Scan,0, 885,350, 975,200, Dock,0}
+            // 1
+            new int[]{Link,0, Dock,0},
+            // 2
+            new int[]{671,554, Link,0, 935,345, 675,560, Dock,0},
+            // 3
+            new int[]{758,340, 550,374, Link,0, 521,379, 746,332, Dock,0, 769,350, 477,388,
+                      Link,1, 521,395, 753,340, Dock,0},
+            // 4
+            new int[]{589,184, Link,0, 623,185, Dock,0, 268,497, 577,550, Hold,146, Link,1,
+                      Hold,69, 490,595, 252,492, Dock,0},
+            // 5
+            new int[]{1025,522, 945,220, Link,2, 948,205, Dock,0, 901,231, 676,320, 454,460,
+                      Link,0, 251,411, 500,481, 731,305, 944,267, Dock,0, 999,143, 660,347,
+                      439,473, Link,1, 457,474, 567,591, 732,311, 939,278, Dock,0},
+            // 6
+            new int[]{Link,2, Dock,0, 666,352, 862,190, Hold,45, Link,0, 857,171, 620,343,
+                      Hold,79, Dock,0, 657,435, 887,546, Link,1, 873,541, 652,347, Dock,0},
+            // 7
+            new int[]{Link,2, Scan,0, Hold,116, Dock,0, 625,383, 960,375, 1027,434, Link,0,
+                      953,365, Scan,0, Hold,18, Dock,0, 596,370, Link,1, Hold,22, Hold,115,
+                      652,436, Scan,0, Dock,0},
+            // 8
+            new int[]{833,439, Link,2, 733,427, Hold,149, Hold,160, Dock,0, 852,486, 499,547,
+                      Link,1, 227,591, 500,559, 590,277, 767,595, Dock,0, 928,135, Hold,186,
+                      1032,516, 586,292, Link,0, 737,125, 857,165, 813,420, 933,131, Dock,0},
+            // 9
+            new int[]{465,184, 738,226, Link,2, 545,322, 424,210, Dock,0, 443,283, 711,173,
+                      706,125, 703,125, 795,173, Hold,39, Hold,113, Hold,164, Hold,114, Hold,51,
+                      947,128, Link,0, Hold,141, Hold,31, 869,477, 794,124, 520,168, 352,222,
+                      Hold,156, Hold,89, Hold,128, Hold,14, Dock,0, 247,567, 651,405, 555,574,
+                      Link,1, 390,556, Hold,135, 498,223, 502,578, 208,530, Dock,0},
+            // 10
+            new int[]{928,474, 649,260, Link,2, Scan,0, Dock,0, 638,502, 390,532, Link,1,
+                      490,534, Hold,36, Hold,162, Scan,0, Dock,0, 698,392, Hold,80, 522,140,
+                      Hold,57, Link,0, 559,142, Scan,0, Dock,0},
+            // 11
+            new int[]{531,191, 677,413, Link,2, Scan,0, Hold,79, Hold,156, Dock,0, 486,340,
+                      874,125, 863,137, Hold,20, Link,0, 1021,383, 864,301, Scan,0, 365,285,
+                      Dock,0, Hold,165, 488,353, 799,595, Link,1, 958,465, 793,563, Scan,0,
+                      Dock,0},
+            // 12
+            new int[]{836,352, Hold,80, Hold,53, Link,3, Scan,0, 885,350, Dock,0, 850,354,
+                      675,348, Link,2, Scan,0, 896,354, Dock,0, 1126,391, 835,349, 438,190,
+                      403,126, 406,125, Hold,37, Hold,65, Link,0, 166,356, 363,366, Scan,0,
+                      637,506, 896,352, Dock,0, 865,353, 650,347, 454,543, Link,1, 482,531,
+                      Scan,0, Hold,70, 885,350, 975,200, Dock,0},
+            // 13
+            new int[]{370,484, Link,2, Power,0, 382,483, Dock,0, 367,140, 738,293, Link,0,
+                      761,205, 395,180, Dock,0, Hold,91, 356,423, 707,575, Link,1, Power,0,
+                      754,347, 712,593, 329,520, Dock,0},
+            // 14
+            new int[]{931,331, Link,2, Power,0, Hold,110, Hold,22, Scan,0, Dock,0, 775,360,
+                      586,190, 452,121, Link,0, 307,185, 165,474, 474,585, 518,206, 617,252,
+                      Power,0, Scan,0, Dock,0, 965,275, 743,357, 525,530, Link,1, 489,518,
+                      Power,0, Scan,0, Dock,0},
+            // 15
+            new int[]{456,125, Hold,92, Link,2, Power,0, 497,277, Hold,145, Dock,0, 277,128,
+                      319,231, 668,125, 627,151, 868,591, 906,532, Hold,31, Hold,111, Link,0,
+                      1083,125, Hold,163, Hold,129, Power,0, 936,453, 444,125, 337,125, Hold,20,
+                      Dock,0, 216,584, 184,595, 246,591, 199,464, 200,270, 727,212, 724,455,
+                      Link,1, 757,422, Hold,92, Power,0, 381,589, Hold,13, Dock,0},
+            // 16
+            new int[]{778,362, Link,2, Scan,0, Power,0, 999,570, Dock,0, 1021,545, 742,360,
+                      544,148, Hold,51, Link,0, 473,209, Scan,0, Power,0, Dock,0, 1100,508,
+                      641,323, Hold,79, Hold,12, Hold,98, 721,431, 389,585, Link,1, Hold,114,
+                      297,256, 273,595, 242,314, Scan,0, Power,0, Dock,0},
+            // 17
+            new int[]{501,369, Power,0, Link,2, Scan,0, Dock,0, 219,322, 564,352, 690,295,
+                      Hold,137, Power,0, 916,302, Link,0, 733,271, Scan,0, Hold,57, 591,390,
+                      Dock,0, 367,468, 409,591, 578,354, 676,356, Power,0, 896,355, Link,1,
+                      Hold,21, 875,353, Scan,0, Dock,0},
+            // 18
+            new int[]{Link,0, 644,339, Power,0, Dock,0, 678,330, 348,354, Link,1, 391,360,
+                      653,341, 893,362, Release,0, 897,419, Dock,0, 724,323, 424,444, Link,2,
+                      446,375, Hold,86, 682,345, Power,0, Dock,0}
         };
         f.Start(sector);
-        int[] route=routes[sector-Flight.PageSize];
+        if (f.state==Flight.Briefing) { f.Render(); f.Action("go"); }
+        int[] route=routes[sector];
         for (int j=0;j<route.Length && f.state==Flight.Playing;j+=2) {
             int x=route[j],y=route[j+1],before=f.paid;
+            if (x==Power) { f.Action("power"); continue; }
+            if (x==Release) { f.Toggle(); continue; }
             Body target=x==Link ? f.cargo[y] : x==Scan ? f.scanner : x==Dock ? f.dock :
-                x==Hold ? new Body(f.tug.x,f.tug.y) : new Body(x,y);
+                (x==Hold || x==Recharge) ? new Body(f.tug.x,f.tug.y) : new Body(x,y);
             for (int tick=0;tick<1440 && f.state==Flight.Playing;tick++) {
                 if (x==Link && f.Nearest()==target) { f.Toggle();break; }
                 if (x==Scan && f.hook!=null && f.hook.scanned) break;
                 if (x==Dock && f.paid>before) break;
-                if (x==Hold && tick>=y) break;
+                if (x==Hold && tick>=y || x==Recharge && f.PowerStatus()=="READY") break;
                 double dx=target.x-f.tug.x,dy=target.y-f.tug.y,d=f.Dist(dx,dy);
                 if (x>=0 && d<30) break;
                 f.Tick((4*dx-f.tug.vx)/155,(4*dy-f.tug.vy)/155,d<15);
@@ -269,6 +349,7 @@ class FlightTests : IBridge
         AudioChecks();
         RimChecks();
         HangarChecks();
+        RiftChecks();
         f=new Flight();f.Init(backend);f.Render();
         f.Action("map");f.Render();f.Action("guide");f.Render();f.Action("go");
         f.Toggle(); Check(f.hook==null,"out of range");f.Advance(.1,1,0,false);
@@ -286,15 +367,18 @@ class FlightTests : IBridge
         f=new Flight();f.Init(backend);
         int errors=0;
         for(int i=0;i<Flight.Count;i++) {try {
-            if (i<Flight.PageSize) Fly(i); else FlyRim(i);
+            Fly(i);
+            if (i==11) {
+                f.Action("go");Check(f.sector==12 && f.state==Flight.Briefing,"enter the Rift");
+            }
             if (i==Flight.PageSize-1) {
                 f.Action("go");Check(f.sector==6 && f.state==Flight.Playing,"chapter transition");
             }
         } catch(Exception e){Console.WriteLine(e.Message);errors++;}}
         Check(errors==0,"route failure");
         f.Action("go");
-        Check(f.state==Flight.Map && f.mapFirst==6,"return to outer map");
-        f.Action("mute");f=new Flight();f.Init(backend); Check(f.muted && f.best[5]!=0 && f.stars[11]==3,"save");
+        Check(f.state==Flight.Map && f.mapFirst==12 && f.TotalStars()==54,"Rift map and full career");
+        f.Action("mute");f=new Flight();f.Init(backend); Check(f.muted && f.best[5]!=0 && f.stars[11]==3 && f.stars[17]==3,"save");
         Console.WriteLine("All flight checks passed.");
     }
 }

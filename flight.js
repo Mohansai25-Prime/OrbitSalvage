@@ -2,12 +2,17 @@
 function Flight(ioBridge){
 class Body {
   constructor(x,y,radius=17,skin=0) {
-    Object.assign(this,{x,y,radius,skin,vx:0,vy:0,free:false,banked:false,thrown:false,scanned:false});
+    Object.assign(this,{x,y,radius,skin,sweep:0,spin:0,phase:0,exposure:0,vx:0,vy:0,free:false,banked:false,thrown:false,scanned:false});
   }
 }
 
-        let Home = 0, Playing = 1, Paused = 2, Won = 3, Lost = 4, Map = 5, Guide = 6, Hangar = 7;
-        let PageSize = 6, Count = 12;
+        let Home = 0, Playing = 1, Paused = 2, Won = 3, Lost = 4, Map = 5, Guide = 6, Hangar = 7, Briefing = 8;
+        let PageSize = 6, Rift = 12, Boss = 17, Count = 18;
+        let fleet = [ 1, 2, 1, 3, 2, 3 ];
+        let modules = [ 0, 1, 2, 3, 0, 0 ];
+        let rig = 1;
+        let bossMotion = 0, nextVolley = 0, fireAt = 0, aim = 0, damageFlash = 0;
+        let rays = 0;
         let mapFirst = 0;
         let scanner = null;
         let trackY = 0, travel = 0, rate = 0;
@@ -30,8 +35,9 @@ class Body {
         let cargo = Array(4).fill(0), worlds = Array(4).fill(0), hazards = Array(5).fill(0);
         let best = Array(Count).fill(0), stars = Array(Count).fill(0);
         let titles = [ "First light", "The long arc", "Twin wells", "Debris belt", "Split current", "Last orbit",
-            "Relay run", "Drift port", "Ion tide", "Pulse lock", "Crossfire", "Event horizon" ];
-        let times = [ 15, 22, 33, 41, 50, 62, 52, 51, 50, 54, 55, 69 ];
+            "Relay run", "Drift port", "Ion tide", "Pulse lock", "Crossfire", "Event horizon",
+            "Periapsis", "Burn window", "Ion shear", "Time lock", "Eclipse", "The Warden" ];
+        let times = [ 15, 22, 33, 41, 50, 62, 52, 51, 50, 54, 55, 69, 36, 39, 46, 45, 55, 49 ];
         let hints = [
             "Fly near a gold crate. Press SPACE to tow it to the blue dock.",
             "Swing wide. Planets pull harder when you get close.",
@@ -44,7 +50,13 @@ class Body {
             "Solar wind pushes you and the cargo down. Enter high.",
             "Scan each crate. The dock only accepts cargo while OPEN.",
             "Fight the updraft, scan the cargo and intercept the moving dock.",
-            "Scan all four crates. Ride the current and time each delivery."
+            "Scan all four crates. Ride the current and time each delivery.",
+            "Use the Harpoon at long range. Back away if the lock turns red.",
+            "Use Overdrive as the cargo enters the violet ring.",
+            "Engage Null field before towing a crate across the blue current.",
+            "Scan each crate. Only Stasis opens this dock.",
+            "Shield before crossing the laser wall. Scan each crate on the way back.",
+            "Grab a core. Dodge the targeting lines before they turn solid."
         ];
 
         // Milestones come from the best star rating in each sector. Never spend a record.
@@ -80,7 +92,7 @@ class Body {
         }
         function LinkRange() { return ship==1 ? 220 : Reach; }
         function Running(i) { return active>0 && power==i; }
-        function HasPower() { return TotalStars()>=powerCost[power]; }
+        function HasPower() { return sector>=Rift && (state==Playing || state==Paused) || TotalStars()>=powerCost[power]; }
         function Duration() { return power<2 ? 3 : (power==2 ? 5 : 4); }
         function Cooldown() { return TotalStars()>=30 ? 7 : 10; }
         function PowerStatus()
@@ -181,11 +193,36 @@ class Body {
         function Box(x, y) { cargo[total++] = new Body(x,y,18); }
         function Well(x, y, radius, type) { worlds[planets++] = new Body(x,y,radius,type); }
         function Debris(x, y, range) { hazards[debrisCount++] = new Body(x,y,range); }
+        // A signed angular velocity chooses the direction. Patrols use a line instead.
+        function Orbit(planet, radius, spin, phase)
+        {
+            let center=worlds[planet];
+            let m=new Body(center.x,center.y,radius);
+            m.spin=spin; m.phase=phase;
+            hazards[debrisCount++]=m;
+        }
+        function Patrol(x, y, dx, dy)
+        {
+            Debris(x,y,dy);
+            hazards[debrisCount-1].sweep=dx;
+        }
         function Start(index)
         {
             if (index<0 || index>=Count) return;
-            sector = index;
-            mapFirst = index<PageSize ? 0 : PageSize;
+            sector=index; mapFirst=index-index%PageSize;
+            LoadEquipment();
+            if (index>=Rift) {
+                rig=fleet[index-Rift];
+                state=Briefing; Cue("click"); return;
+            }
+            Launch();
+        }
+        function Launch()
+        {
+            // Mission gear is temporary. Only the Hangar writes saved equipment.
+            if (sector>=Rift) { ship=rig; power=modules[sector-Rift]; }
+            else LoadEquipment();
+            bossMotion=0; nextVolley=1.8; fireAt=aim=damageFlash=0; rays=0;
             scanner = null;
             travel = rate = windX = wind = openFor = closedFor = nextAdvice = 0;
             state = Playing;
@@ -210,11 +247,11 @@ class Body {
                     Well(535,248,81,2); Well(755,471,79,0); break;
                 case 3:
                     SetDock(150,224); Box(1020,210); Box(990,530);
-                    Well(606,363,96,3); Debris(855,325,145); Debris(360,420,105); break;
+                    Well(606,363,96,3); Debris(855,325,145); Patrol(360,420,48,105); break;
                 case 4:
                     SetDock(1125,454); Box(165,184); Box(185,522); Box(690,184);
                     Well(447,300,99,1); Well(824,467,81,2);
-                    Debris(650,360,125); Debris(969,250,87); break;
+                    Orbit(0,154,-1.04,.6); Debris(969,250,87); break;
                 case 5:
                     SetDock(140,371); Box(1135,185); Box(1130,538); Box(648,350);
                     Well(440,197,72,2); Well(478,513,71,1); Well(903,355,88,0);
@@ -254,6 +291,46 @@ class Body {
                     Box(133,174); Box(156,545); Box(332,366); Box(686,546);
                     Well(329,221,67,2); Well(880,207,69,3); Well(888,498,74,0);
                     Debris(227,365,137); Debris(586,344,166); Debris(993,353,130); Debris(775,371,116); break;
+                case 12:
+                    SetDock(140,356); Box(1125,182); Box(1135,540); Box(798,357);
+                    Well(468,275,73,1); Well(837,472,59,3);
+                    Orbit(0,138,1.38,.3); Orbit(1,112,-1.77,2.4);
+                    Patrol(656,451,-97,116); break;
+                case 13:
+                    SetDock(1144,360); travel=154; rate=.91;
+                    Box(138,188); Box(148,521); Box(405,353);
+                    Well(403,237,61,2); Well(846,472,61,0);
+                    scanner=new Body(648,351,76);
+                    Orbit(0,108,-1.9,1.1); Orbit(1,114,1.7,2.1);
+                    Patrol(956,230,130,0); break;
+                case 14:
+                    SetDock(142,359); travel=165; rate=.82;
+                    Box(1115,170); Box(1123,545); Box(888,359);
+                    Well(405,443,82,3); Well(879,243,61,2);
+                    windX=635; wind=-1100;
+                    Orbit(0,143,1.45,.5); Orbit(1,112,-2,1.9);
+                    Patrol(740,490,114,-72); Patrol(319,211,93,65); break;
+                case 15:
+                    SetDock(1145,357); travel=174; rate=1.08;
+                    Box(146,191); Box(151,536); Box(399,358);
+                    Well(385,478,62,1); Well(852,244,62,0);
+                    scanner=new Body(630,357,78);
+                    Orbit(0,108,1.93,2.8); Orbit(1,116,-1.89,.1);
+                    Patrol(835,493,178,0); Patrol(559,237,-94,91); break;
+                case 16:
+                    SetDock(141,355); travel=178; rate=1.03;
+                    openFor=2.1; closedFor=2.6;
+                    Box(1135,168); Box(1135,546); Box(895,363);
+                    Well(397,253,65,2); Well(917,472,61,3);
+                    scanner=new Body(546,389,75);
+                    Orbit(0,117,-1.84,2.1); Orbit(1,115,2.11,2.2);
+                    Patrol(398,496,128,-82); Patrol(913,201,120,67);
+                    Patrol(721,368,0,197); break;
+                case Boss:
+                    SetDock(1068,356); tug=new Body(136,354,18); facing=0;
+                    Box(276,357); Box(171,164); Box(179,550);
+                    Well(478,237,62,3); Well(707,479,64,1);
+                    Orbit(0,110,1.53,1.3); Orbit(1,113,-1.64,2.8); break;
             }
             trackY = dock.y;
             Cue("launch");
@@ -275,9 +352,18 @@ class Body {
                 return;
             }
             if (audioOpen) return;
+            if (state==Briefing) {
+                if (cmd=="go") { Launch(); return; }
+                if ((cmd=="swap" || cmd=="left" || cmd=="right") && sector!=Rift) {
+                    let pick=rig;
+                    do { pick=(pick+(cmd=="left" ? 3 : 1))%4; } while (pick!=fleet[sector-Rift] && shipCost[pick]>TotalStars());
+                    rig=pick;
+                } else if (cmd=="map" || cmd=="back") state=Map;
+                Cue("click");return;
+            }
             if (cmd=="power") { Activate(); return; }
             if (cmd=="hangar" && (state==Home || state==Map || state==Won || state==Lost)) {
-                hangarFrom=state;
+                LoadEquipment(); hangarFrom=state;
                 state=Hangar;
                 Cue("click"); return;
             }
@@ -308,10 +394,10 @@ class Body {
                 if (state == Map) Start(sector>=mapFirst && sector<mapFirst+PageSize ? sector : mapFirst);
                 else if (state == Home) Start(sector);
                 else if (state == Won) {
-                    if (sector == Count-1) { state = Map; Cue("click"); }
+                    if (sector == Count-1) { LoadEquipment(); state = Map; Cue("click"); }
                     else Start(sector+1);
                 }
-                else if (state == Lost) Start(sector);
+                else if (state == Lost) Launch();
                 else if (state == Paused) { state = Playing; Cue("click"); }
                 else Toggle();
                 return;
@@ -322,12 +408,18 @@ class Body {
                 else state = Home;
             }
             if (cmd == "map") state = Map;
-            if (cmd=="core" || cmd=="outer") {
-                mapFirst=cmd=="outer" ? PageSize : 0;
+            if (cmd=="left" || cmd=="right") {
+                if (state==Home) mapFirst=cmd=="left" ? 0 : PageSize;
+                else mapFirst=(mapFirst+Count+(cmd=="left" ? -PageSize : PageSize))%Count;
+                state=Map;
+            }
+            if (cmd=="core" || cmd=="outer" || cmd=="rift") {
+                mapFirst=cmd=="rift" ? Rift : (cmd=="outer" ? PageSize : 0);
                 state=Map;
             }
             if (cmd == "home") state = Home;
-            if (cmd == "restart" && (state==Playing || state==Lost || state==Won || state==Paused)) { Start(sector); return; }
+            if (cmd == "restart" && (state==Playing || state==Lost || state==Won || state==Paused)) { Launch(); return; }
+            if (state==Map || state==Home) LoadEquipment();
             Cue("click");
         }
 
@@ -355,6 +447,7 @@ class Body {
             for (let i=0; i<total; i++) {
                 let b=cargo[i];
                 let d=Gap(tug,b);
+                if (sector==Rift && !b.free && d<166) continue;
                 if (!b.banked && d<=range && Clear(tug,b)) { chosen=b; range=d; }
             }
             return chosen;
@@ -369,15 +462,51 @@ class Body {
                 hook=null; nextPing=clock+.65; Cue("drop"); Message("CARGO RELEASED",Gold,.8);
             } else {
                 hook=Nearest();
-                if (hook==null) { Message("MOVE CLOSER TO A CRATE",Gold,1); Cue("miss"); return; }
+                if (hook==null) { Message(sector==Rift ? "LINK FROM THE OUTER BAND" : "MOVE CLOSER TO A CRATE",Gold,1); Cue("miss"); return; }
                 underway=true; hook.free=true; hook.thrown=false; Cue("hook"); Message("LINK SECURED",Aqua,1);
             }
         }
 
-        function DebrisY(i) { return hazards[i].y+hazards[i].radius*Math.sin(debrisClock*(1.16+.13*i)+i*2.4); }
+        function Drift(i) { return Math.sin(debrisClock*(1.16+.13*i)+i*2.4); }
+        function DebrisX(i)
+        {
+            let m=hazards[i];
+            return m.x+(m.spin==0 ? m.sweep*Drift(i) : m.radius*Math.cos(debrisClock*m.spin+m.phase));
+        }
+        function DebrisY(i)
+        {
+            let m=hazards[i];
+            return m.y+m.radius*(m.spin==0 ? Drift(i) : Math.sin(debrisClock*m.spin+m.phase));
+        }
+
+        // Lock an angle before firing. Hold the Warden still throughout the telegraph
+        // and pulse so the visible lines and collision test share one origin.
+        function Firing() { return rays>0 && clock>=fireAt; }
+        function RayAngle(i) { return aim+(i==0 ? 0 : (i==1 ? .235 : -.235)); }
+        function Attack()
+        {
+            damageFlash=Math.max(0,damageFlash-Step);
+            if (rays==0) {
+                dock.y=356+128*Math.sin(bossMotion*.83);
+                if (clock>=nextVolley) {
+                    aim=Math.atan2(tug.y-dock.y,tug.x-dock.x);
+                    rays=1+paid; fireAt=clock+1.23-.12*paid; Cue("warning");
+                }
+            } else if (clock>=fireAt+.38) {
+                rays=0; nextVolley=clock+2.45-.42*paid;
+            } else if (Firing()) {
+                if (clock-Step<fireAt) Cue("snap");
+                let x=tug.x-dock.x,y=tug.y-dock.y;
+                for (let i=0;i<rays;i++) {
+                    let a=RayAngle(i);
+                    if (x*Math.cos(a)+y*Math.sin(a)>0 && Math.abs(y*Math.cos(a)-x*Math.sin(a))<24) Hit();
+                }
+            }
+            if (Gap(tug,dock)<91) Hit();
+        }
 
         // All environmental motion uses flight time, so pause and the audio panel freeze it.
-        function DockOpen() { return closedFor==0 || Running(3) || clock%(openFor+closedFor)<openFor; }
+        function DockOpen() { return sector==15 ? Running(3) : closedFor==0 || Running(3) || clock%(openFor+closedFor)<openFor; }
         function WindowLeft()
         {
             if (Running(3)) return active;
@@ -386,7 +515,28 @@ class Body {
         }
         function CheckDelivery(b)
         {
+            if (b.banked || state!=Playing) return;
+            if (sector==Boss) {
+                if (Gap(b,dock)<=106 && (b.thrown || (hook==b && Running(0)))) Bank(b);
+                return;
+            }
+            if (sector==14 && Math.abs(b.x-windX)<WindRadius && !Running(2)) {
+                // Bounce the crate back to its entry side, including free shots.
+                if (hook==b) hook=null;
+                let side=b.x<windX ? -1 : 1;
+                b.x=windX+side*(WindRadius+2); b.vx=side*172; b.thrown=false;
+                if (clock>=nextAdvice) {
+                    Message("ION SHEAR   /   TOW WITH NULL FIELD",Violet);
+                    Cue("snap");nextAdvice=clock+1.5;
+                }
+            }
             if (scanner!=null && !b.scanned && Gap(b,scanner)<=scanner.radius) {
+                if (sector==13 && !Running(1)) {
+                    if (clock>=nextAdvice) {
+                        Message("ACTIVATE OVERDRIVE TO SCAN",Gold); nextAdvice=clock+1.3;
+                    }
+                    return;
+                }
                 b.scanned=true;
                 Burst(b.x,b.y);
                 Message("SCAN COMPLETE   /   HEAD TO THE DOCK",Violet,1.1);
@@ -415,6 +565,24 @@ class Body {
             if (lives<=0) { state=Lost; Cue("fail"); }
         }
 
+        // A short pass is safe. Lingering lets the solar return current catch the
+        // ship and each loose crate independently, even with the engines at full burn.
+        function EdgeDepth(b)
+        {
+            return Math.max(0,Math.max(Math.abs(b.x-640)-508,Math.abs(b.y-361)-148));
+        }
+        function ReturnCurrent(b,dt)
+        {
+            let depth=EdgeDepth(b);
+            b.exposure=Limit(b.exposure+(depth>0 ? 1 : -2)*dt,0,1.2);
+            if (depth<=0 || b.exposure<=.65) return;
+            let braking=1-Limit((b.exposure-.65)*2,0,1)*dt*8;
+            b.vx*=braking; b.vy*=braking;
+            let force=Limit((b.exposure-.65)/.48,0,1)*dt*3150;
+            b.vx+=force*Limit((640-b.x-508)/54,0,1)-force*Limit((b.x-640-508)/54,0,1);
+            b.vy+=force*Limit((361-b.y-148)/54,0,1)-force*Limit((b.y-361-148)/54,0,1);
+        }
+
         // Semi-implicit Euler. Cargo stays parked until first contact, then falls freely.
         function Move(b, dt, drag, maxSpeed)
         {
@@ -431,11 +599,13 @@ class Body {
                 let force=Limit((WindRadius-Math.abs(b.x-windX))/24,0,1);
                 b.vy+=wind*force*dt;
             }
+            ReturnCurrent(b,dt);
             let scale=Math.min(1/(1+drag*dt),maxSpeed/Math.max(.001,Dist(b.vx,b.vy)));
             b.vx*=scale; b.vy*=scale;
+            // Fade only outward motion into the last wisps. No wall or impact.
+            if (b.vx*(b.x-640)>0) b.vx*=Limit((600-Math.abs(b.x-640))/18,0,1);
+            if (b.vy*(b.y-361)>0) b.vy*=Limit((242-Math.abs(b.y-361))/18,0,1);
             b.x+=b.vx*dt; b.y+=b.vy*dt;
-            if (b.x<40 || b.x>1240) { b.x=Limit(b.x,40,1240); b.vx*=-.55; }
-            if (b.y<119 || b.y>603) { b.y=Limit(b.y,119,603); b.vy*=-.55; }
             for (let i=0; i<planets; i++) {
                 let p=worlds[i];
                 let d=Math.max(.001,Gap(b,p)), r=p.radius+b.radius;
@@ -455,9 +625,15 @@ class Body {
             if (freeShot) shots++;
             b.banked=true;
             paid++;
+            if (sector>=13 && sector<=16) { active=0; recharge=0; }
             Burst(dock.x,dock.y);
             Message(freeShot ? "SLINGSHOT DELIVERY!" : "CARGO DELIVERED",Aqua);
             Cue(freeShot ? "sling" : "dock");
+            if (sector==Boss) {
+                rays=0; nextVolley=clock+1.55; damageFlash=.55; shake=.24;
+                Message("PLATE BROKEN   /   "+(3-paid)+" LEFT",Gold,1.55);
+                Cue("hit");
+            }
             if (paid<total) return;
             state=Won;
             rating=1+(lives==3 ? 1 : 0)+(clock<=par ? 1 : 0);
@@ -490,6 +666,7 @@ class Body {
             }
             debrisClock+=dt*(Running(3) ? .15 : 1);
             if (travel>0) dock.y=trackY+travel*Math.sin(clock*rate);
+            if (sector==Boss && rays==0) bossMotion+=dt;
             boost=Math.max(0,boost-dt*6); brake=Math.max(0,brake-dt*7);
             if (stop) {
                 if (brake==0 && clock>=nextBrake && Dist(tug.vx,tug.vy)>60) {
@@ -522,10 +699,13 @@ class Body {
             Move(tug,dt,stop ? (ship==2 ? 14.7 : 9.8) : 1.22,topSpeed);
             let closest=10000;
             for (let i=0; i<debrisCount; i++) {
-                let dx=tug.x-hazards[i].x, dy=tug.y-DebrisY(i), d=Dist(dx,dy);
+                let dx=tug.x-DebrisX(i), dy=tug.y-DebrisY(i), d=Dist(dx,dy);
                 closest=Math.min(d,closest);
                 if (d<42 && shield<=0 && !Running(0)) { Hit(); tug.vx=245*dx/Math.max(d,1); tug.vy=245*dy/Math.max(d,1); }
             }
+            if (state!=Playing) return;
+            if (sector==16 && Math.abs(tug.x-720)<25) Hit();
+            if (sector==Boss) Attack();
             if (state!=Playing) return;
             // Use separate entry and exit radii to prevent chirps along the boundary.
             if (closest>155) nearDebris=false;
@@ -637,14 +817,19 @@ class Body {
             Mini("HOW TO FLY", "guide",153,596,151);
             Mini(muted ? "AUDIO  OFF" : "AUDIO  MIX", "audio",320,596,148);
             Mini("OUTER RIM", "outer",475,596,132);
-            let bay=Over(309,660,464,48);
+            let bay=Over(210,660,266,48);
             if (bay) hover="hangar";
-            Tile(309,660,466,50,bay ? White : "497484",1,"panel");
-            Tile(309,660,463,47,bay ? "22506A" : "102F42",1,"panel");
-            Txt("H   HANGAR",98,660,18,Aqua,1);
-            Pic("medal",243,660,20,20,0,Gold);
-            Txt(TotalStars()+"/36",261,660,17,Gold,1);
-            Txt(NextReward(),523,660,16,White,0,2);
+            Tile(210,660,268,50,bay ? White : "497484",1,"panel");
+            Tile(210,660,265,47,bay ? "22506A" : "102F42",1,"panel");
+            Txt("H   HANGAR",99,660,18,Aqua,1);
+            Pic("medal",239,660,20,20,0,Gold);
+            Txt(TotalStars()+"/54",257,660,17,Gold,1);
+            let rift=Over(451,660,179,48);
+            if (rift) hover="rift";
+            Tile(451,660,181,50,rift ? White : "DA7E55",1,"panel");
+            Tile(451,660,178,47,rift ? "783C3E" : "402337",1,"panel");
+            Pic("warden",392,660,43,43,age*.3);
+            Txt("THE RIFT",420,660,18,"FFCF89",1);
         }
 
         function Chapter(label, cmd, x, selected, tint)
@@ -660,13 +845,14 @@ class Body {
         {
             Brand(); Mini("BACK","home",1178,49,106);
             Mini("H   HANGAR","hangar",993,49,190);
-            let rim=mapFirst>0;
-            let accent=rim ? Violet : Aqua;
+            let rim=mapFirst==PageSize, rift=mapFirst==Rift;
+            let accent=rift ? Gold : (rim ? Violet : Aqua);
             Txt("Sector map",74,143,55);
-            Chapter("01-06   CORE","core",820,!rim,Aqua);
-            Chapter("07-12   OUTER RIM","outer",1084,rim,Violet);
-            Txt(rim ? "Outer Rim   /   Scan cargo, ride solar currents and time your approach." :
-                "Core   /   Learn to tow cargo, swing past planets and dodge drifting debris.",77,208,20,Soft);
+            Chapter("01-06   CORE","core",556,mapFirst==0,Aqua);
+            Chapter("07-12   OUTER RIM","outer",820,rim,Violet);
+            Chapter("13-18   THE RIFT","rift",1084,rift,Gold);
+            Txt(rift ? "The Rift   /   Choose a ship, master each power and defeat the Warden." : (rim ? "Outer Rim   /   Scan cargo, ride solar currents and time your approach." :
+                "Core   /   Learn to tow cargo, swing past planets and dodge drifting debris."),77,208,20,Soft);
             let earned=0;
             for (let slot=0;slot<PageSize;slot++) {
                 let i=mapFirst+slot;
@@ -677,7 +863,14 @@ class Body {
                 Tile(x,y,362,170,highlight ? Gold : Dim,1,"panel");
                 Tile(x,y,359,167,highlight ? "1C3450" : "0A1931",1,"panel");
                 if (rim) Pic("orbit",x+110,y-16,118,118,age*.27,Violet,.65);
-                Pic("world"+(i%4),x+110,y-16,102,102);
+                if (i==Boss) {
+                    Pic("halo",x+109,y-16,160,160,0,Red,.6);
+                    Pic("warden",x+109,y-16,117,117,age*.19);
+                } else if (rift) {
+                    Pic("orbit",x+108,y-15,111,111,age*.35,Gold,.68);
+                    ShipArt(fleet[slot],x+109,y-15,112,-.54);
+                } else Pic("world"+(i%4),x+110,y-16,102,102);
+                if (rift) Txt(trials[slot],x-146,y+14,14,i==Boss ? Red : Gold,1);
                 Txt(Digit(i+1)+"    /    PAR "+times[i]+"s",x-146,y-51,16,accent,1);
                 Txt(titles[i],x-146,y-16,28);
                 if (rim) {
@@ -746,7 +939,7 @@ class Body {
             let score=TotalStars();
             Txt("Hangar",68,126,50);
             Pic("medal",942,116,33,33,0,Gold);
-            Txt(score+" / 36 STARS",975,116,24,Gold,1);
+            Txt(score+" / 54 STARS",975,116,24,Gold,1);
             Txt("Pick one ship and one power. Equipping gear costs no stars.",288,130,20,Soft);
             Txt("01   /   SHIP",71,184,16,Aqua,1);
             Txt("02   /   POWER",71,422,16,Aqua,1);
@@ -859,7 +1052,7 @@ class Body {
                 GuideCard(2,"Use gravity","Planets pull you and the crate. Take","a wide turn to swing the load around.","A planet can cut through your cable.");
                 GuideCard(3,"Deliver the cargo","Tow the crate into the cyan dock or","let it coast in after release.","Deliver every crate to clear the sector.");
             } else if (guidePage==1) {
-                GuideCard(0,"Drifting debris","Asteroids and satellite wrecks follow","the orange dots. A hit cuts your link.","A triple beep warns you to turn.");
+                GuideCard(0,"Debris and currents","Orange dots trace paths and orbits.","Stay near an edge and the solar flow","pushes you and your cargo inward.");
                 GuideCard(1,"Violet scanner","If you see this ring, pull each crate","through it before you head to the dock.","A cyan check means the scan is saved.");
                 GuideCard(2,"Solar wind","The blue arrows push your ship and","cargo in the direction they point.","Enter high for a downward current.");
                 GuideCard(3,"Timed dock","Follow the dock along its dotted rail.","Deliver while OPEN. The outer marks","count down to the next change.");
@@ -875,6 +1068,57 @@ class Body {
             Txt("P   pause      R   retry      E   power      V   audio      M   mute      LEFT / RIGHT   turn page",640,688,16,Soft,1,1);
         }
 
+        let trials = [ "RANGE LOCK", "BOOST SCAN", "ION CURRENT", "STASIS DOCK", "LASER WALL", "BOSS FIGHT" ];
+        let goals = [ "Catch the crates at long range", "Power the scanner", "Break through the current",
+            "Unlock the moving dock", "Cross the laser wall", "Crack three armor plates" ];
+        let stepOne = [ "Brake as the cyan link appears. If the ring turns red, back away.",
+            "Swing each crate through the violet ring while Overdrive is on.",
+            "Fly out below the updraft. Grab a crate on the far side.",
+            "Scan each crate before approaching the dock.",
+            "Start close to the laser. Shield, cross, grab a crate and return.",
+            "Use the gold cores as weapons. Each hit breaks one plate." ];
+        let stepTwo = [ "Link all three from a distance, one at a time. Tow each home.",
+            "Brake after the scan and aim for the moving dock.",
+            "Use Null field to tow it back. The blue lane breaks bare links.",
+            "Trigger Stasis on approach. The dock stays open for four seconds.",
+            "Scan on the way home, then time your run for the open dock.",
+            "Sling a core into the boss or tow it in with Shield active." ];
+        let tactics = [ "Shield lets you cut across the orbiting debris for three seconds.",
+            "Each delivery recharges Overdrive. Save it for the next scan.",
+            "Null field lasts five seconds. Deliver to recharge it instantly.",
+            "Stasis also slows debris. A delivery restores your power.",
+            "A delivery recharges Shield. Use it for the next crossing.",
+            "Dodge the dashed lines. Each broken plate adds another beam." ];
+        function BriefingPage()
+        {
+            Brand(); Mini("SECTOR MAP","map",1130,49,162);
+            let n=sector-Rift, mod=modules[n], score=TotalStars();
+            let tint=PowerColor(mod);
+            let loan=score<shipCost[rig] || score<powerCost[mod];
+            Txt("THE RIFT    /    SECTOR "+(sector+1)+"    /    "+trials[n],76,136,18,Gold,1);
+            Txt(titles[sector],70,202,66,White,2);
+            Txt(goals[n],77,286,32,tint);
+            Txt(stepOne[n],78,345,21);
+            Txt(stepTwo[n],78,386,21);
+            Txt(tactics[n],78,443,21,Soft);
+            Txt("SPACE   Tether or release      E   "+powers[mod]+"      SHIFT   Brake",79,518,17,Aqua,1);
+            Button(sector==Boss ? "Face the Warden" : "Launch mission","go",221,617,288,true);
+            Txt("ENTER    /    PAR "+times[sector]+"s",401,618,17,Soft,1);
+            Tile(1014,384,392,548,Dim,1,"panel");
+            Tile(1014,384,388,544,"09182D",1,"panel");
+            Txt(loan ? "MISSION LOAN" : "MISSION GEAR",1014,154,17,Gold,1,1);
+            Pic("halo",1014,304,360,328,0,sector==Boss ? Red : tint,.53);
+            Pic("orbit",1014,303,254,254,age*.16,tint,.67);
+            if (sector==Boss) Pic("warden",1014,304,238,238,age*.2);
+            else ShipArt(rig,1014,303+Math.sin(age*2)*4,281,-.33);
+            PowerIcon(mod,887,473,23);
+            Txt(ships[rig]+"  +  "+powers[mod],930,473,21,tint);
+            if (sector!=Rift) Mini("<   CHANGE SHIP   >","swap",1014,534,232);
+            else Txt("Harpoon required",1014,534,19,White,0,1);
+            Txt(loan ? "Borrow locked gear for this flight." : "Your Hangar settings stay saved.",1014,586,18,Soft,0,1);
+            Txt(rig==3 ? "Armor blocks your first hit." : (rig==1 ? "35% more reach." : (rig==2 ? "18% faster with stronger brakes." : "Balanced handling.")),1014,615,18,Soft,0,1);
+        }
+
         function ResultPage()
         {
             Brand(); Mini(muted ? "AUDIO  OFF" : "AUDIO  MIX","audio",1162,49,144);
@@ -882,20 +1126,20 @@ class Body {
             if (paused) Mini("F   HOW TO FLY","guide",972,49,176);
             else Mini("H   HANGAR","hangar",972,49,176);
             Txt("SECTOR "+Digit(sector+1)+"    /    "+titles[sector],640,142,21,Aqua,1,1);
-            let title=success ? (sector==Count-1 ? "Outer Rim cleared" : "Cargo secured") : (paused ? "Flight paused" : "Hull breached");
+            let title=success ? (sector==Boss ? "Warden defeated" : (sector==11 ? "Outer Rim cleared" : "Cargo secured")) : (paused ? "Flight paused" : "Hull breached");
             Txt(title,640,219,72,success ? Gold : (paused ? White : Red),2,1);
             if (success) {
                 for (let i=0; i<3; i++) Pic("medal",565+i*75,322+(i==1 ? -9 : 0),62,62,0,i<rating ? Gold : Dim);
-                let news=unlocked!="" ? "UNLOCKED   /   "+unlocked+"    •    HANGAR  [H]" : (gained>0 ? "+"+gained+"   /   "+TotalStars()+" STARS" : TotalStars()+" / 36 STARS");
+                let news=unlocked!="" ? "UNLOCKED   /   "+unlocked+"    •    HANGAR  [H]" : (gained>0 ? "+"+gained+"   /   "+TotalStars()+" STARS" : TotalStars()+" / 54 STARS");
                 Txt(news,640,374,17,Gold,1,1);
-                Txt("Delivered "+paid+"/"+total+"     •     Hull "+lives+"/3     •     Slingshots "+shots,640,405,23,White,0,1);
+                Txt((sector==Boss ? "Plates broken " : "Delivered ")+paid+"/"+total+"     •     Hull "+lives+"/3     •     Slingshots "+shots,640,405,23,White,0,1);
                 Txt(TimeText(clock)+"    /    PAR "+par+"s    /    BEST "+TimeText(best[sector]*.01),640,451,18,Soft,1,1);
             } else {
                 ShipArt(ship,640,328+6*Math.sin(age*2),142,-.22);
                 Txt(paused ? "Take a breather. Your flight is on hold." : "Brake before impact. A wide arc keeps the cable clear.",640,415,22,Soft,0,1);
                 Txt("CARGO "+paid+" / "+total+"      HULL "+lives+" / 3      TIME "+TimeText(clock),640,460,17,Aqua,1,1);
             }
-            Button(paused ? "Resume" : (success ? (sector==Count-1 ? "Sector map" : (sector==PageSize-1 ? "Enter Outer Rim" : "Next sector")) : "Retry"),"go",640,544,285,true);
+            Button(paused ? "Resume" : (success ? (sector==Count-1 ? "Sector map" : (sector==PageSize-1 ? "Enter Outer Rim" : (sector==11 ? "Enter the Rift" : "Next sector"))) : "Retry"),"go",640,544,285,true);
             Button(success ? "Fly again" : "Sector map",success ? "restart" : "map",511,621,232);
             Button("Main menu","home",769,621,232);
         }
@@ -938,7 +1182,7 @@ class Body {
             Tile(x,y+dy,dx*2,7,tint,.16);
             Tile(x,y+dy,dx*2,1,tint,.9);
             if (Gap(tug,scanner)>45 && (hook==null || Gap(hook,scanner)>40))
-                Txt(ready ? "DONE" : "SCAN",x,y,18,tint,1,1);
+                Txt(ready ? "DONE" : (sector==13 && !Running(1) ? "BOOST" : "SCAN"),x,y,18,tint,1,1);
         }
 
         function DrawDock(beat)
@@ -959,8 +1203,8 @@ class Body {
             Pic("halo",dock.x,dock.y,256,256,0,tint,.26+beat*.1);
             Pic("dock",dock.x,dock.y,214,214,-age*.17,White,open ? 1 : .4);
             Pic("target",dock.x,dock.y,126,126,age*.55,tint,.78);
-            if (closedFor>0) {
-                let left=WindowLeft()/(Running(3) ? Duration() : (open ? openFor : closedFor));
+            if (closedFor>0 || sector==15) {
+                let left=sector==15 && !open ? 0 : WindowLeft()/(Running(3) ? Duration() : (open ? openFor : closedFor));
                 for (let i=0;i<32;i++) {
                     let a=i*Math.PI/16-Math.PI*.5;
                     Pic("white",dock.x+Math.cos(a)*92,dock.y+Math.sin(a)*92,8,4,a,tint,i<32*left ? 1 : .18);
@@ -970,14 +1214,108 @@ class Body {
                     Tile(dock.x,dock.y+18,69,3,Gold);
                 }
             }
-            if (Gap(tug,dock)>50) Txt(closedFor==0 ? "DOCK" : (open ? "OPEN" : "CLOSED"),dock.x,dock.y,16,tint,1,1);
+            if (Gap(tug,dock)>50) Txt(sector==15 ? (open ? "OPEN" : "STASIS") : (closedFor==0 ? "DOCK" : (open ? "OPEN" : "CLOSED")),dock.x,dock.y,16,tint,1,1);
+        }
+
+        function SolarFlow()
+        {
+            // Wisps mark the direction. Brighten only the side the pilot approaches.
+            for (let axis=0;axis<2;axis++) {
+                for (let sign=-1;sign<=1;sign+=2) {
+                    let side=axis==1;
+                    let depth=side ? sign*(tug.x-640)-508 : sign*(tug.y-361)-148;
+                    let heat=depth>0 ? Limit(tug.exposure/.85,0,1) : 0;
+                    let c=heat>.55 ? Gold : Blue;
+                    let count=side ? 7 : 16;
+                    for (let j=0;j<count;j++) {
+                        let v=(clock*1.11+j*.381+axis*.4)%1;
+                        let x=side ? 640+sign*(622-v*98) : 60+j*78;
+                        let y=side ? 136+j*73 : 361+sign*(268-v*100);
+                        let a=(.24+.63*heat)*Math.sin(v*Math.PI);
+                        for (let k=-1;k<=1;k+=2)
+                            Beam(x,y,x+(side ? sign*9 : k*9),y+(side ? k*9 : sign*9),2+2*heat,c,a);
+                    }
+                }
+            }
+            if (tug.exposure>.34 && EdgeDepth(tug)>0) {
+                Pic("orbit",tug.x,tug.y,103,103,clock*2,Gold,.85);
+                let x=Limit(tug.x,106,1174), y=tug.y<361 ? tug.y+60 : tug.y-60;
+                Tile(x,y,168,28,Ink,.9,"panel");
+                Txt("SOLAR CURRENT",x,y,15,Gold,1,1);
+            }
+        }
+        function DrawHazard(i)
+        {
+            let m=hazards[i];
+            let x=DebrisX(i), y=DebrisY(i);
+            let close=Dist(tug.x-x,tug.y-y)<122;
+            let c=Running(3) ? Blue : "FF9948";
+            let count=m.spin==0 ? 17 : 38;
+            for (let j=0;j<count;j++) {
+                let a=j*2*Math.PI/count, u=j/8.0-1;
+                let px=m.spin==0 ? m.x+m.sweep*u : m.x+m.radius*Math.cos(a);
+                let py=m.spin==0 ? m.y+m.radius*u : m.y+m.radius*Math.sin(a);
+                Pic("dot",px,py,3.6,3.6,0,c,close ? .95 : .62);
+            }
+            if (m.spin!=0) {
+                let t=debrisClock*m.spin+m.phase;
+                for (let j=0;j<5;j++) {
+                    let a=t-(m.spin>0 ? 1 : -1)*(.23+j*.069);
+                    Pic("dot",m.x+m.radius*Math.cos(a),m.y+m.radius*Math.sin(a),8-j,8-j,0,c,.83-.12*j);
+                }
+            }
+            if (Running(3)) Pic("orbit",x,y,87,87,age,Blue);
+            HazardArt((sector-3+i)%4,x,y,62,(i%2==0 ? 1 : -1)*debrisClock*.58+i,close);
+        }
+
+        function DrawWarden(beat)
+        {
+            let x=dock.x,y=dock.y;
+            let pulseOn=Firing();
+            for (let i=0;i<rays;i++) {
+                let a=RayAngle(i), dx=Math.cos(a),dy=Math.sin(a);
+                if (pulseOn) {
+                    Beam(x,y,x+dx*1470,y+dy*1470,47,Red,.27);
+                    Beam(x,y,x+dx*1470,y+dy*1470,17,"FF3945",.95);
+                    Beam(x,y,x+dx*1470,y+dy*1470,7,"FFF4C1",1);
+                } else {
+                    Beam(x,y,x+dx*1470,y+dy*1470,3,Red,.32);
+                    for (let j=0;j<48;j++) {
+                        let d=110+27*j+(clock*84)%27;
+                        Pic("white",x+dx*d,y+dy*d,15,3,a,Red,.98);
+                    }
+                }
+            }
+            let size=242+beat*6+damageFlash*53;
+            Pic("halo",x,y,412,412,0,Red,rays>0 ? .9 : .55);
+            Pic("target",x,y,269,269,-clock*.32,Red,.87);
+            Pic("warden",x,y,size,size,clock*(.29+.13*paid),"FFFFFF");
+            Pic("halo",x,y,167,167,0,Gold,rays>0 ? 1 : .17);
+            if (rays>0) {
+                let r=pulseOn ? 82 : 64+(fireAt-clock)*140;
+                Pic("orbit",x,y,r,r,clock*1.8,Gold);
+                Pic("dot",x,y,pulseOn ? 47 : 21,pulseOn ? 47 : 21,0,White,.93);
+            }
+            if (damageFlash>0) {
+                let r=265+(1-damageFlash/.55)*230;
+                Pic("orbit",x,y,r,r,clock,Gold,damageFlash*1.8);
+            }
         }
 
         function Arena()
         {
             let beat=.5+.5*Math.sin(age*4);
             jx=shake*Math.sin(age*81)*26; jy=shake*Math.cos(age*94)*19;
+            SolarFlow();
             if (wind!=0 && !Running(2)) DrawCurrent();
+            if (sector==16) {
+                let tint=Running(0) ? Aqua : Red;
+                Tile(720,357,50,545,tint,.08);
+                Tile(720,357,14,545,tint,.3);
+                Tile(720,357,4,545,tint,.9);
+                for (let i=0;i<10;i++) Pic("dot",720,94+(clock*175+i*53)%530,9,9,0,White);
+                Txt(Running(0) ? "PASS" : "SHIELD",720,110,15,tint,1,1);
+            }
             if (scanner!=null) DrawScanner(beat);
             for (let i=0;i<planets;i++) {
                 let w=worlds[i];
@@ -985,16 +1323,9 @@ class Body {
                 Pic("orbit",w.x,w.y,w.radius*3.24,w.radius*3.24,age*.032,Soft,.4);
                 Pic("world"+w.skin,w.x,w.y,width,width,0,"FFFFFF");
             }
-            DrawDock(beat);
-            for (let i=0;i<debrisCount;i++) {
-                let m=hazards[i];
-                let cy=DebrisY(i);
-                let close=Dist(tug.x-m.x,tug.y-cy)<122;
-                for (let j=0;j<18;j++) Pic("dot",m.x,m.y+m.radius*(j/8.5-1),3,3,0,Running(3) ? Blue : "FF9447",close ? 1 : .62);
-                let kind=(sector-3+i)%4;
-                if (Running(3)) Pic("orbit",m.x,cy,87,87,age,Blue);
-                HazardArt(kind,m.x,cy,62,(i%2==0 ? 1 : -1)*debrisClock*.58+i,close);
-            }
+            if (sector==Boss) DrawWarden(beat);
+            else DrawDock(beat);
+            for (let i=0;i<debrisCount;i++) DrawHazard(i);
             let near=Nearest();
             if (hook!=null) {
                 let d=Gap(hook,tug);
@@ -1014,6 +1345,12 @@ class Body {
                 if (b.banked) continue;
                 let target=near==b && hook==null;
                 let col=b.scanned ? Aqua : (scanner!=null ? Violet : (hook==b || target ? Aqua : Gold));
+                if (sector==Rift && !b.free && hook==null && Gap(b,tug)<306) {
+                    let inside=Gap(b,tug)<166;
+                    Pic("orbit",b.x,b.y,440,440,age*.1,Aqua,.62);
+                    Pic("orbit",b.x,b.y,332,332,-age*.14,Red,.7);
+                    if (inside) Txt("BACK AWAY",b.x,b.y+51,16,Red,1,1);
+                }
                 if (b.scanned) {
                     Pic("orbit",b.x,b.y,101,101,-age*.9,Aqua,.85);
                     Beam(b.x-9,b.y+31,b.x-3,b.y+37,4,Aqua,1);
@@ -1023,6 +1360,11 @@ class Body {
                 Pic("halo",b.x,b.y,109,109,0,col,.28+.16*beat);
                 Pic("target",b.x,b.y,radius,radius,0,col,target ? 1 : .75);
                 Pic("crate",b.x,b.y,44,44,b.free ? age*.94 : .15*Math.sin(age+i));
+                if (sector==Boss) {
+                    Pic("halo",b.x,b.y,74,74,0,Gold,.83);
+                    Pic("dot",b.x,b.y,15,15,0,White);
+                    Pic("orbit",b.x,b.y,65,65,age*1.8,Gold);
+                }
                 if (target && Gap(b,tug)>36) {
                     let yy=b.y<165 ? b.y+59 : b.y-59;
                     let xx=Limit(b.x,88,1192);
@@ -1032,8 +1374,8 @@ class Body {
             }
             for (let i=1; i<=8; i++) {
                 let back=.021*i;
-                let trail=TotalStars()==36 ? PowerColor(i%4) : (active>0 ? PowerColor(power) : Aqua);
-                let size=TotalStars()==36 || Running(1) ? 18-i : 10-i;
+                let trail=TotalStars()>=36 ? PowerColor(i%4) : (active>0 ? PowerColor(power) : Aqua);
+                let size=TotalStars()>=36 || Running(1) ? 18-i : 10-i;
                 Pic("dot",tug.x-tug.vx*back,tug.y-tug.vy*back,size,size,0,trail,.82-.085*i);
             }
             let exhaust=12+boost*(45+beat*9)*(Running(1) ? 1.65 : 1);
@@ -1068,7 +1410,10 @@ class Body {
             Pic("emblem",50,42,45,45,age*.14,Aqua);
             Txt("SECTOR  "+Digit(sector+1)+" / "+Count,91,26,14,Aqua,1);
             Txt(titles[sector],90,55,25);
-            Txt("CARGO",350,27,14,Soft,1); Txt(paid+" / "+total,349,54,23,Gold);
+            if (sector==Boss) {
+                Txt("BOSS ARMOR",331,27,14,Red,1);
+                for (let i=0;i<3;i++) Tile(345+36*i,55,31,13,i<3-paid ? Red : Dim,1,"key");
+            } else { Txt("CARGO",350,27,14,Soft,1); Txt(paid+" / "+total,349,54,23,Gold); }
             Txt(armor>0 ? "HULL + ARMOR" : "HULL",493,27,14,armor>0 ? Gold : Soft,1);
             for (let i=0;i<3;i++) Tile(506+33*i,55,27,12,i<lives ? Aqua : Dim,1,"key");
             Txt("TIME   /   PAR "+par+"s",670,27,14,Soft,1);
@@ -1084,6 +1429,12 @@ class Body {
                 else if (travel>0) instruction="Lead the moving dock or match its speed to deliver.";
             }
             if (hook==null && Nearest()!=null) instruction="Crate in range. Press SPACE to lock your magnetic tether.";
+            if (sector==13 && hook!=null && !hook.scanned) instruction="Activate Overdrive while the crate is in the violet ring.";
+            if (sector==14 && hook!=null && hook.x>windX) instruction="Activate Null field before the crate enters the current.";
+            if (sector==15 && hook!=null && hook.scanned) instruction="Activate Stasis near the dock to open it for four seconds.";
+            if (sector==Boss && hook!=null) instruction="Release the core toward the Warden or shield and tow it into the target.";
+            if (sector==Boss && rays>0) instruction="Dodge the red beams or activate Shield.";
+            if (tug.exposure>.34 && EdgeDepth(tug)>0) instruction="Solar current building. Steer back toward the center.";
             Txt(noticeTime>0 ? notice : instruction,640,656,21,noticeTime>0 ? flashColor : White,0,1);
             Txt("WASD   thrust",39,693,16,Soft,1);
             Txt("SHIFT   brake",219,693,16,Soft,1);
@@ -1098,7 +1449,9 @@ class Body {
             PowerIcon(power,662,692,11);
             Txt("E  "+powers[power],689,692,18,powerTint);
             Txt(PowerStatus(),930,692,15,powerTint,1,2);
-            if (closedFor>0) {
+            if (sector==Boss) Txt(rays==0 ? "PHASE 0"+(paid+1) : (Firing() ? "BEAM ACTIVE" : "TARGET LOCK"),1217,694,17,rays>0 ? Red : Gold,1,2);
+            else if (sector==15 && !Running(3)) Txt("STASIS LOCK",1217,694,16,Gold,1,2);
+            else if (closedFor>0 || sector==15) {
                 let tenths=Math.max(1,Math.floor(WindowLeft()*10+.999999));
                 let wait=(Running(3) ? "STASIS " : (DockOpen() ? "CLOSES IN " : "OPENS IN "))+Math.floor(tenths/10.0)+"."+(tenths%10)+"s";
                 Txt(wait,1217,694,17,DockOpen() ? Aqua : Gold,1,2);
@@ -1117,7 +1470,8 @@ class Body {
             if (state==Playing) { Arena(); HUD(); }
             else {
                 Tile(640,360,1280,720,Ink,.42);
-                if (state==Map) MapPage();
+                if (state==Briefing) BriefingPage();
+                else if (state==Map) MapPage();
                 else if (state==Guide) GuidePage();
                 else if (state==Hangar) HangarPage();
                 else ResultPage();

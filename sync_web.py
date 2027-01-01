@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parent / 'Assets'
 out='''function Flight(ioBridge){
 class Body {
   constructor(x,y,radius=17,skin=0) {
-    Object.assign(this,{x,y,radius,skin,vx:0,vy:0,free:false,banked:false,thrown:false,scanned:false});
+    Object.assign(this,{x,y,radius,skin,sweep:0,spin:0,phase:0,exposure:0,vx:0,vy:0,free:false,banked:false,thrown:false,scanned:false});
   }
 }
 '''
