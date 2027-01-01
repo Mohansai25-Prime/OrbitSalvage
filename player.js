@@ -113,6 +113,7 @@ function createMixer(files,score){
  return {play,stop,update,background,balance};
 }
 const mixer=createMixer(assets.sfx,assets.music);
+let drawTarget=ctx;
 const io={
  Read(key){try{return Number(localStorage.getItem("OrbitSalvage.v1."+key))||0}catch{return 0}},
  Store(key,x){if(key==="mute" && x)mixer.stop();try{localStorage.setItem("OrbitSalvage.v1."+key,x)}catch{}},
@@ -128,6 +129,7 @@ const io={
    }
    img=palette.get(code)
   }
+  const ctx=drawTarget;
   ctx.save();ctx.globalAlpha=opacity;ctx.translate(x,y);ctx.rotate(a);ctx.drawImage(img,-w/2,-h/2,w,h);ctx.restore();
  },
  Label(...args){labels.push(args)}
@@ -150,7 +152,7 @@ function render(){
  }
  const link=st.hook?'Release':'Tether';
  if(document.getElementById('magnet').textContent!==link)document.getElementById('magnet').textContent=link;
- labels.length=0;game.Render();
+ labels.length=0;game.Render(true);renderTip(st);
  for(let [text,x,y,size,font,color,align] of labels){
   ctx.fillStyle="#"+color;ctx.font=size+"px "+faces[font];
   ctx.textAlign=["left","center","right"][align];ctx.textBaseline="middle";
@@ -161,6 +163,57 @@ function render(){
 function move(e){let r=canvas.getBoundingClientRect();px=(e.clientX-r.left)*1280/r.width;py=(e.clientY-r.top)*720/r.height;game.MovePointer(px,py)}
 const byId=id=>document.getElementById(id);
 const panel=byId("mix");
+// Keep tutorial controls native for keyboard, touch and screen readers. The
+// simulation supplies the same copy, equipment and animated demo as Unity.
+const tip=byId("tip"),demo=tip.querySelector("canvas"),demoCtx=demo.getContext("2d");
+const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
+let shownLesson=-1,shownShip=-1;
+function renderTip(st){
+ if(st.state!==8){
+  if(tip.open){tip.close();canvas.focus({preventScroll:true})}
+  shownLesson=-1;
+  return;
+ }
+ const opening=!tip.open||shownLesson!==st.sector;
+ if(opening){
+  down.clear();drag=braking=false;
+  shownLesson=st.sector;shownShip=-1;
+  byId("sectorName").textContent="SECTOR "+String(st.sector+1).padStart(2,"0")+"  /  "+st.title;
+  byId("tipHeading").textContent=st.tipTitle;
+  byId("tipCopy").replaceChildren(...st.tipLines.map(text=>{
+   const span=document.createElement("span");span.textContent=text+" ";return span;
+  }));
+  byId("tipGear").hidden=st.sector<12;
+  byId("tipBack").textContent=st.reviewing?"Back":"Sector map";
+  byId("tipGo").textContent=st.reviewing?"Done":"Start level";
+  byId("swapShip").hidden=!game.CanSwap();
+  if(!tip.open)tip.showModal();
+  tip.scrollTop=0;
+ }
+ const swapped=shownShip!==st.rig;
+ if(swapped){
+  shownShip=st.rig;
+  if(st.sector>=12)byId("rigName").textContent=game.GearLine();
+ }
+ byId("hideTip").checked=st.hideTip;
+ if(panel.open||(!opening&&!swapped&&reduceMotion.matches))return;
+ demoCtx.setTransform(2,0,0,2,0,0);
+ demoCtx.clearRect(0,0,360,148);
+ drawTarget=demoCtx;
+ try{game.TipArt(180,74)}finally{drawTarget=ctx}
+}
+function tipCommand(cmd){
+ if(game.status.state!==8||panel.open)return;
+ game.Action(cmd);
+ render();
+}
+function bindTip(){
+ byId("tipGo").onclick=()=>tipCommand("go");
+ byId("tipBack").onclick=()=>tipCommand("back");
+ byId("hideTip").onchange=e=>{if(e.target.checked!==game.status.hideTip)tipCommand("hideTip")};
+ byId("swapShip").onclick=()=>tipCommand("swap");
+ tip.oncancel=e=>{e.preventDefault();tipCommand("back")};
+}
 function refreshPanel(){
  const {muted,musicLevel,sfxLevel}=game.status;
  panel.dataset.muted=String(muted);
@@ -185,7 +238,7 @@ function togglePanel(){
  if(panel.open){
   game.Action("audio");
   panel.close();
-  canvas.focus({preventScroll:true});
+  (tip.open?byId("tipGo"):canvas).focus({preventScroll:true});
  }else{
   game.Action("audio");
   displayPanel();
@@ -218,7 +271,7 @@ function bindMixer(){
  }
 }
 function binding(){
- bindMixer();
+ bindMixer();bindTip();
  const brakeBtn=document.getElementById("brake");
  brakeBtn.onpointerdown=e=>{brakeBtn.setPointerCapture(e.pointerId);braking=true};
  brakeBtn.onlostpointercapture=brakeBtn.onpointerup=brakeBtn.onpointercancel=()=>{braking=false};
@@ -235,6 +288,18 @@ function binding(){
    return;
   }
   if(panel.open)return;
+  if(game.status.state===8){
+   const cmd={KeyT:"hideTip",ArrowLeft:"left",ArrowRight:"right",KeyP:"back"}[e.code];
+   if(cmd){e.preventDefault();if(!e.repeat)tipCommand(cmd)}
+   else if(e.code==="Enter"||e.code==="NumpadEnter"||e.code==="Space"){
+    // Keep Space on the checkbox and normal keyboard navigation on buttons.
+    if(e.repeat){e.preventDefault();return}
+    if(e.target.tagName!=="BUTTON"&&!(e.target===byId("hideTip")&&e.code==="Space")){
+     e.preventDefault();tipCommand("go");
+    }
+   }
+   return;
+  }
   if((e.target.tagName==="A" || e.target.tagName==="BUTTON") && (e.key==="Enter"||e.key===" "))return;
   const key=e.code;
   if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space","Enter","ShiftLeft","ShiftRight"].includes(key))e.preventDefault();
@@ -244,7 +309,7 @@ function binding(){
   if(game.status.state===6 && (key==="ArrowRight"||key==="ArrowLeft")){
    game.Action(key==="ArrowRight"?"next":"prev");return;
   }
-  let cmd={KeyE:"power",KeyH:"hangar",KeyF:"guide",KeyR:"restart",KeyP:"back",Escape:"back",Space:"go",Enter:"go",NumpadEnter:"go"}[key];
+  let cmd={KeyT:"lesson",KeyE:"power",KeyH:"hangar",KeyF:"guide",KeyR:"restart",KeyP:"back",Escape:"back",Space:"go",Enter:"go",NumpadEnter:"go"}[key];
   if(cmd)game.Action(cmd);
   if(game.status.state===8 && (key==="ArrowLeft"||key==="ArrowRight"))game.Action(key==="ArrowRight"?"right":"left");
   if(game.status.state===5||game.status.state===0){

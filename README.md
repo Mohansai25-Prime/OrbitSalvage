@@ -8,7 +8,7 @@ Fly 18 sectors with a magnetic tether. Swing cargo past orbiting debris, time yo
 
 ## Your first delivery
 
-Choose **Launch mission**. Hold the left mouse button over the gold crate. When its target turns cyan, press **Space** to connect the magnetic tether. Steer back toward the dock. On the next run, try releasing the crate early so it coasts through the ring.
+Choose **Launch mission**, read the tether tip and select **Start level**. Hold the left mouse button over the gold crate. When its target turns cyan, press **Space** to connect the magnetic tether. Steer back toward the dock. On the next run, try releasing the crate early so it coasts through the ring.
 
 | Action | Control |
 | --- | --- |
@@ -24,10 +24,22 @@ Choose **Launch mission**. Hold the left mouse button over the gold crate. When 
 | Mute or restore both channels | M |
 | Switch between Core, Outer Rim and The Rift on the map | Left or right arrow |
 | Choose a card from the current map page | 1–6, in reading order |
-| Change ships during a Rift briefing and launch | Left or right arrow, then Enter |
+| Review the current tip while paused | T or **Flight tip** |
+| Toggle **Don’t show this again** in a tutorial | T or select the checkbox |
+| Change ships before launch in sectors 14–18 | Left or right arrow, then Enter |
 | Launch a Core sector directly from the title screen | 1–6 |
 
 On a phone, turn the screen sideways, hold to steer and tap **Tether** or **Release**. To play without a connection, extract the offline ZIP and open the HTML file in a browser.
+
+## Before you fly
+
+A short animated tutorial appears before each new mechanic. The flight clock and hazards wait for **Start level**. Sectors 6 and 12 combine familiar skills and go straight into flight. **Retry** skips the tutorial.
+
+Select **Don’t show this again** and then **Start level** to hide just that tip on this device. Leave it unchecked to see it on your next visit. Returning to the map cancels the change.
+
+To read a hidden tip, pause in its sector and choose **Flight tip** or press **T**. Clear the checkbox and choose **Done** to bring it back on future visits. In the Rift, use **Ship & tip** before moving to review your equipment.
+
+[![Magnetic tether tutorial with the individual reminder checkbox and Start level button](tutorial.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
 
 ## Hangar and star rewards
 
@@ -133,7 +145,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 After editing the shared C# rules, run `python3 sync_web.py` to refresh the browser logic. This [small translator](sync_web.py) handles the syntax used by this project. Review its output when adding new language features. Run `python3 build_offline.py` after web or asset changes to rebuild the standalone game ZIP. Both scripts use the Python standard library.
 
-Run the standalone [flight checks](FlightTests.cs) with Mono. They test sound cues, engine response, muting, tether range and obstruction, damage protection, restart, pause, scoring, persistence, scanner rules, wind, timed docks, star milestones, equipment, power effects and recharge times. The tests fly a complete route through every sector and require three stars on each route. They also cover edge currents, temporary equipment, powered scans, boss targeting and the final victory.
+Run the standalone [flight checks](FlightTests.cs) with Mono. They test tutorial timing, per-mechanic preferences, replay from pause, sound cues, engine response, muting, tether range and obstruction, damage protection, restart, pause, scoring, persistence, scanner rules, wind, timed docks, star milestones, equipment, power effects and recharge times. The tests fly a complete route through every sector and require three stars on each route. They also cover edge currents, temporary equipment, powered scans, boss targeting and the final victory.
 
 ```sh
 mcs -out:FlightTests.exe Assets/Flight.cs Assets/Display.cs FlightTests.cs

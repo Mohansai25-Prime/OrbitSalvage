@@ -23,8 +23,8 @@ for cs in ('Flight','Display'):
  s=re.sub(r'Math\.(\w+)',lambda m:'Math.'+(m[1] if m[1]=='PI' else m[1].lower()),s)
  out+=s
 out+='''Init(ioBridge);
-return { Advance, Render, Action, Click, Start, Toggle, Equip, TotalStars, PowerStatus, HasPower, EngineLevel, EnginePitch, MusicGain, EffectsGain, SetVolume, SaveVolumes, Cue, MovePointer(x,y){pointerX=x;pointerY=y}, 
-  get status(){return {state,sector,mapFirst,lives,ship,power,armor,active,recharge,guidePage,gained,unlocked,paid,shots,total,tug,hook,clock,underway,hover,muted,musicLevel,sfxLevel,audioOpen,stars,best,rating,focus,notice,shield}},
+return { Advance, TipArt, CanSwap, GearLine, Render, Action, Click, Start, Toggle, Equip, TotalStars, PowerStatus, HasPower, EngineLevel, EnginePitch, MusicGain, EffectsGain, SetVolume, SaveVolumes, Cue, MovePointer(x,y){pointerX=x;pointerY=y}, 
+  get status(){return {state,sector,mapFirst,reviewing,hideTip,rig,title:titles[sector],tipTitle:tipTitle[sector],tipLines:[tipLine1[sector],tipLine2[sector],tipLine3[sector]],lives,ship,power,armor,active,recharge,guidePage,gained,unlocked,paid,shots,total,tug,hook,clock,underway,hover,muted,musicLevel,sfxLevel,audioOpen,stars,best,rating,focus,notice,shield}},
   blur(){if (state===Playing && underway) state=Paused}
 }}
 '''

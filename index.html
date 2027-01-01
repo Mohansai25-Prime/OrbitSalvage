@@ -98,11 +98,68 @@ a:hover,button:hover{background:#1a3653;border-color:#63f5ec}a:focus-visible,but
 @media(max-aspect-ratio:1/1){#openMix{position:static;align-self:center;margin:6px auto 0}#mix{padding:20px}}
 @media(max-width:360px){.levels{display:none}#mix footer button{padding:.45rem .18rem}}
 @media(max-height:470px){#mix{padding:12px 22px;border-radius:14px}.song{display:none}.channel{margin:9px 0 0}#mix footer{margin-top:8px}#mix h2{font-size:1.45rem}#mix footer button{min-height:40px}}
+#tip{
+ --ice:#74f3e6;--stroke:#2c435f;
+ color:#f4f8ff;background:radial-gradient(ellipse at 50% 0%,#12365399,transparent 62%),#09162b;
+ width:min(550px,94vw);max-width:96vw;max-height:96dvh;overflow:auto;
+ margin:auto;padding:22px 28px 21px;border:1px solid #395572;border-radius:24px;
+ box-shadow:0 28px 90px #000920c9;font:17px/1.46 system-ui,sans-serif;overscroll-behavior:contain
+}
+#tip::backdrop{background:#0006189c;backdrop-filter:blur(3px)}
+#tip[open]{animation:tipIn .2s ease-out}
+@keyframes tipIn{from{opacity:.1;transform:translateY(8px)}to{opacity:1;transform:none}}
+#tip header,#tip footer,#tipGear div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#tip header{font:14px DM,monospace;color:var(--ice);letter-spacing:.045em}
+#tip button{padding:8px 14px;min-height:38px;touch-action:manipulation;font:15px Grotesk,system-ui;color:#e5efff;background:#152942;border:1px solid #354e68}
+#tip button:hover{border-color:var(--ice)}
+#tip button:focus-visible,#tip input:focus-visible{outline:2px solid white;outline-offset:3px}
+#tip #tipBack{background:transparent;color:#b1c8e0;font:14px system-ui;box-shadow:none}
+#demo{display:grid;place-items:center;margin:-1px 0 0}
+#demo canvas{width:min(100%,360px);height:auto;aspect-ratio:360/148;pointer-events:none}
+#tipText{text-align:center}
+#tip h2{font:32px/1.17 Grotesk,system-ui;letter-spacing:-.038em;margin:0 0 12px}
+#tipCopy{margin:0 auto;color:#d0dff2;font-size:16px;text-wrap:pretty}
+#tipCopy span{display:block}
+#tipGear{margin-top:18px;border-radius:12px;padding:12px 15px;background:#152940aa;text-align:left}
+#tipGear strong{color:var(--ice);font:16px Grotesk,system-ui}
+#tipGear small{font:14px/1.3 system-ui;color:#bdd2ec;display:block;margin-top:5px}
+#tip footer{margin-top:24px;padding-top:18px;border-top:1px solid var(--stroke)}
+#tip label{display:flex;align-items:center;gap:10px;min-height:44px;font:15px/1.25 system-ui;cursor:pointer}
+#tip input{width:21px;height:21px;margin:0;accent-color:var(--ice);color-scheme:dark;cursor:pointer;flex:none}
+#tip #tipGo{background:#ffbe37;border-color:#ffdb81;color:#071125;font-size:18px;min-height:49px;min-width:168px}
+#tip #tipGo:hover{background:#ffd47a}
+@media(max-width:545px){
+ #tip{padding:16px 19px 19px;border-radius:18px}
+ #tip header{font-size:12px;letter-spacing:0}
+ #tip #tipBack{font-size:13px;white-space:nowrap;padding:6px 10px}
+ #tip h2{font-size:27px}
+ #tipCopy{font-size:15px}
+ #tipCopy span{display:inline}
+ #tip footer{margin-top:16px;padding-top:10px;flex-direction:column;gap:6px}
+ #tip #tipGo{width:100%}
+ #tipGear{padding:10px}
+ #tipGear strong,#tipGear button{font-size:14px}
+ #tipGear button{padding:7px 10px}
+}
+@media(max-height:545px) and (min-width:546px){
+ #tip[open]{display:grid;grid-template-columns:30% 1fr;align-items:center;column-gap:12px;row-gap:12px;width:min(720px,96vw);padding:13px 22px}
+ #tip header,#tip footer{grid-column:1/-1}
+ #tipText{text-align:left}
+ #tip h2{font-size:24px;margin:0 0 6px}
+ #tipCopy{font-size:14px;line-height:1.4}
+ #tipCopy span{display:inline}
+ #tipGear{padding:6px 10px;margin-top:8px}
+ #tipGear small{font-size:13px;margin:2px 0}
+ #tip footer{margin:0;padding-top:9px}
+ #tip #tipGo{min-height:42px}
+ #tipGear button{padding:5px 10px;min-height:32px;white-space:nowrap;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){#tip[open]{animation:none}}
 </style>
 </head>
 <body data-screen="0">
 <main aria-label="Orbit Salvage">
-<canvas tabindex="0" width="1280" height="720" aria-label="Orbit Salvage. Press Enter to launch or Right Arrow once for Outer Rim or twice for The Rift. Press 1 to 6 to choose a card. Arrows or WASD to steer, Space to tow or release, Shift to brake, P to pause, R to restart, E for power, H for hangar, F for flight manual, V for audio mix, M to mute all."></canvas>
+<canvas tabindex="0" width="1280" height="720" aria-label="Orbit Salvage. Press Enter to launch or Right Arrow once for Outer Rim or twice for The Rift. Press 1 to 6 to choose a card. Arrows or WASD to steer, Space to tow or release, Shift to brake, P to pause, R to restart, E for power, H for hangar, F for flight manual, T for the tutorial while paused, V for audio mix, M to mute all."></canvas>
 <section id="wait" role="status"><strong>ORBIT SALVAGE</strong><p>Loading flight systems…</p><noscript>Enable JavaScript to play in your browser.</noscript></section>
 <nav aria-label="Game downloads">
 <a href="https://github.com/Mohansai25-Prime/OrbitSalvage/archive/refs/heads/main.zip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Download Unity project</a>
@@ -111,6 +168,22 @@ a:hover,button:hover{background:#1a3653;border-color:#63f5ec}a:focus-visible,but
 <div id="flightControls"><button id="brake">Brake</button><button id="magnet">Tether</button><button id="power">Power</button><button id="pause">Pause</button></div>
 </main>
 <button type="button" id="openMix" aria-haspopup="dialog" aria-keyshortcuts="V" hidden>Audio mix</button>
+<dialog id="tip" aria-labelledby="tipHeading" aria-describedby="tipCopy">
+  <header><span id="sectorName"></span><button id="tipBack" type="button">Sector map</button></header>
+  <div id="demo"><canvas width="720" height="296" aria-hidden="true"></canvas></div>
+  <div id="tipText">
+    <h2 id="tipHeading"></h2>
+    <p id="tipCopy"></p>
+    <section id="tipGear">
+      <div><strong id="rigName"></strong><button id="swapShip" type="button">Change ship</button></div>
+      <small>Press E or tap your power to activate it.</small>
+    </section>
+  </div>
+  <footer>
+    <label><input id="hideTip" type="checkbox" aria-keyshortcuts="T">Don’t show this again</label>
+    <button type="button" id="tipGo" autofocus>Start level</button>
+  </footer>
+</dialog>
 <dialog id="mix" aria-labelledby="mixTitle">
  <header>
   <h2 id="mixTitle">Audio mix</h2>
@@ -138,6 +211,6 @@ a:hover,button:hover{background:#1a3653;border-color:#63f5ec}a:focus-visible,but
 </dialog>
 
 <p id="phone">Turn your phone sideways for a larger view. Hold to steer and tap Tether near a crate.</p>
-<script src="./flight.js?v=7"></script><script src="./player.js?v=7"></script>
+<script src="./flight.js?v=8"></script><script src="./player.js?v=8"></script>
 </body>
 </html>
