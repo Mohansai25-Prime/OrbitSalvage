@@ -69,7 +69,7 @@ namespace OrbitSalvage
             "Periapsis", "Burn window", "Ion shear", "Time lock", "Eclipse", "The Warden" };
         public int[] times = { 15, 22, 33, 41, 50, 62, 52, 51, 50, 54, 55, 69, 36, 39, 46, 45, 55, 49 };
         public string[] hints = {
-            "Fly near a gold crate. Press SPACE to tow it to the blue dock.",
+            "Fly near a gold crate. Press Space or tap Tether to tow it.",
             "Swing wide. Planets pull harder when you get close.",
             "Two crates. Skim the glowing edges briefly to avoid a push inward.",
             "Dodge drifting asteroids and wreckage along the dotted paths.",
@@ -246,6 +246,7 @@ namespace OrbitSalvage
         };
         public int[] hiddenTips = new int[Count];
         public bool hideTip = false, reviewing = false;
+        public int rigBeforeTip = 0;
         public bool HasLesson() { return lessons[sector]!=""; }
         public string TipKey(int i) { return "tutorial."+lessons[i]; }
         public bool CanSwap() { return sector>Rift && !underway; }
@@ -253,6 +254,7 @@ namespace OrbitSalvage
         public void ShowTip(bool review)
         {
             reviewing=review;
+            rigBeforeTip=rig;
             hideTip=hiddenTips[sector]==1;
             state=Briefing;
         }
@@ -269,7 +271,14 @@ namespace OrbitSalvage
                 state=reviewing ? Paused : Playing;
                 if (!reviewing) { Cue("launch");return; }
             } else if (cmd=="map" || cmd=="back") {
-                if (reviewing) state=Paused;
+                if (reviewing) {
+                    // Back discards a preview. Only Done applies a different ship.
+                    if (CanSwap() && rig!=rigBeforeTip) {
+                        ship=rig=rigBeforeTip;
+                        armor=ship==3 ? 1 : 0;
+                    }
+                    state=Paused;
+                }
                 else { state=Map;LoadEquipment(); }
             } else if ((cmd=="swap" || cmd=="left" || cmd=="right") && CanSwap()) {
                 int pick=rig;
@@ -280,6 +289,10 @@ namespace OrbitSalvage
             Cue("click");
         }
 
+        public int MapStart()
+        {
+            return sector>=mapFirst && sector<mapFirst+PageSize ? sector : mapFirst;
+        }
         public void Start(int index)
         {
             if (index<0 || index>=Count) return;
@@ -448,7 +461,7 @@ namespace OrbitSalvage
                 else if (cmd=="go") {
                     if (guideFrom==Paused) state=Playing;
                     else if (guideFrom==Hangar) state=Hangar;
-                    else { Start(sector); return; }
+                    else { Start(guideFrom==Map ? MapStart() : sector); return; }
                 }
                 Cue("click"); return;
             }
@@ -458,7 +471,7 @@ namespace OrbitSalvage
                 Cue("click");return;
             }
             if (cmd == "go") {
-                if (state == Map) Start(sector>=mapFirst && sector<mapFirst+PageSize ? sector : mapFirst);
+                if (state == Map) Start(MapStart());
                 else if (state == Home) Start(sector);
                 else if (state == Won) {
                     if (sector == Count-1) { LoadEquipment(); state = Map; Cue("click"); }
@@ -697,8 +710,13 @@ namespace OrbitSalvage
             }
         }
 
+        // Use the same centiseconds as the HUD and saved records. Summing the
+        // 120 Hz time step can otherwise put an exact par finish just over par.
+        public int Centiseconds(double seconds) { return (int)Math.Floor(seconds*100+.5); }
+        public bool MeetsPar() { return Centiseconds(clock)<=par*100; }
         public void Bank(Body b)
         {
+            if (state!=Playing || b.banked) return;
             bool freeShot = b.thrown && hook != b;
             if (hook==b) hook=null;
             if (freeShot) shots++;
@@ -715,8 +733,8 @@ namespace OrbitSalvage
             }
             if (paid<total) return;
             state=Won;
-            rating=1+(lives==3 ? 1 : 0)+(clock<=par ? 1 : 0);
-            int ticks=Math.Max(1,(int)Math.Floor(clock*100+.5));
+            rating=1+(lives==3 ? 1 : 0)+(MeetsPar() ? 1 : 0);
+            int ticks=Math.Max(1,Centiseconds(clock));
             if (best[sector]==0 || ticks<best[sector]) best[sector]=ticks;
             int previous=TotalStars();
             stars[sector]=Math.Max(stars[sector],rating);

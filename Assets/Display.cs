@@ -13,7 +13,7 @@ namespace OrbitSalvage
         public string Digit(int n) { return (n<10 ? "0" : "") + n; }
         public string TimeText(double n)
         {
-            int ticks=(int)Math.Floor(n*100+.5);
+            int ticks=Centiseconds(n);
             return Digit((int)Math.Floor(ticks/100.0))+"."+Digit(ticks%100)+"s";
         }
         public void Pic(string key, double x, double y, double w, double h, double rot=0, string color=White, double alpha=1)
@@ -977,7 +977,7 @@ namespace OrbitSalvage
                     double yy=b.y<165 ? b.y+59 : b.y-59;
                     double xx=Limit(b.x,88,1192);
                     Tile(xx,yy,136,28,Ink,.95,"panel");
-                    Txt("SPACE  LINK",xx,yy,16,Aqua,1,1);
+                    Txt("IN RANGE",xx,yy,16,Aqua,1,1);
                 }
             }
             for (int i=1; i<=8; i++) {
@@ -1025,7 +1025,7 @@ namespace OrbitSalvage
             Txt(armor>0 ? "HULL + ARMOR" : "HULL",493,27,14,armor>0 ? Gold : Soft,1);
             for (int i=0;i<3;i++) Tile(506+33*i,55,27,12,i<lives ? Aqua : Dim,1,"key");
             Txt("TIME   /   PAR "+par+"s",670,27,14,Soft,1);
-            Txt(TimeText(clock),669,54,23,clock<=par ? White : Gold);
+            Txt(TimeText(clock),669,54,23,MeetsPar() ? White : Gold);
             Mini(muted ? "MUTED" : "AUDIO","audio",946,42,108);
             Mini("R  RETRY","restart",1072,42,110);
             Mini("P  PAUSE","back",1197,42,114);
@@ -1036,12 +1036,12 @@ namespace OrbitSalvage
                 else if (closedFor>0) instruction=DockOpen() ? "Dock open. Bring the crate inside before the ring closes." : "Dock closed. Follow the ring until it opens.";
                 else if (travel>0) instruction="Lead the moving dock or match its speed to deliver.";
             }
-            if (hook==null && Nearest()!=null) instruction="Crate in range. Press SPACE to lock your magnetic tether.";
-            if (sector==13 && hook!=null && !hook.scanned) instruction="Activate Overdrive while the crate is in the violet ring.";
-            if (sector==14 && hook!=null && hook.x>windX) instruction="Activate Null field before the crate enters the current.";
-            if (sector==15 && hook!=null && hook.scanned) instruction="Activate Stasis near the dock to open it for four seconds.";
+            if (hook==null && Nearest()!=null) instruction="Crate in range. Press Space or tap Tether to connect.";
+            if (sector==13 && hook!=null && !hook.scanned && !Running(1)) instruction="Activate Overdrive while the crate is in the violet ring.";
+            if (sector==14 && hook!=null && hook.x>windX && !Running(2)) instruction="Activate Null field before the crate enters the current.";
+            if (sector==15 && hook!=null && hook.scanned && !Running(3)) instruction="Activate Stasis near the dock to open it for four seconds.";
             if (sector==Boss && hook!=null) instruction="Release the core toward the Warden or shield and tow it into the target.";
-            if (sector==Boss && rays>0) instruction="Dodge the red beams or activate Shield.";
+            if (sector==Boss && rays>0) instruction=Running(0) ? "Shield active. Steer clear before it expires." : "Dodge the red beams or activate Shield.";
             if (HasCurrent() && tug.exposure>.3 && EdgeDepth(tug)>0 && rays==0)
                 instruction=tug.exposure<GraceTime() ? "Solar current building. Turn inward before the gold ring fills." : "Ride the current back toward the center.";
             Txt(noticeTime>0 ? notice : instruction,640,656,21,noticeTime>0 ? flashColor : White,0,1);
