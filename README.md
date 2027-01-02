@@ -246,4 +246,4 @@ Created by [Mohan Sai Koppisetti](https://github.com/Mohansai25-Prime) with AI a
 
 [Space Grotesk](Assets/Resources/space-grotesk-OFL.txt), [DM Mono](Assets/Resources/dm-mono-OFL.txt) and [Montserrat](Assets/Resources/montserrat-OFL.txt) are included under their SIL Open Font Licenses.
 
-<p align="center"><a href="https://mohansai25-prime.github.io/OrbitSalvage/"><strong>Play Orbit Salvage</strong></a> · <a href="https://mohansai25-prime.github.io/#orbit-salvage">View the portfolio gallery</a> · <a href="#flight-gallery">Back to the gallery</a></p>
+<p align="center"><a href="https://mohansai25-prime.github.io/OrbitSalvage/"><strong>Play Orbit Salvage</strong></a> · <a href="https://mohansai25-prime.github.io/mohan-sai-portfolio/#orbit-salvage">View the portfolio gallery</a> · <a href="#flight-gallery">Back to the gallery</a></p>
