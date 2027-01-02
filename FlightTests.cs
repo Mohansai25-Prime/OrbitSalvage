@@ -563,6 +563,47 @@ class FlightTests : IBridge
         Console.WriteLine("Tutorial timing, choices and replay passed.");
     }
 
+    static void ReleaseChecks()
+    {
+        f=Pilot(0);
+        foreach (string chapter in new string[]{"outer","rift","core"}) {
+            f.Action(chapter);
+            int expected=f.mapFirst;
+            f.Action("guide");f.Action("go");Ready();
+            Check(f.sector==expected,"manual launches the selected chapter");
+            f.Action("back");f.Action("map");
+        }
+        StartFlight(9);f.Action("back");f.Action("map");f.Action("guide");f.Action("go");Ready();
+        Check(f.sector==9,"manual preserves current sector in chapter");
+
+        StartFlight(17);
+        f.Action("back");f.Action("lesson");f.Action("swap");
+        Check(f.ship==0,"preview Scout");
+        f.Action("back");
+        Check(f.state==Flight.Paused && f.ship==3 && f.rig==3 && f.armor==1,"cancel restores Titan and armor");
+        f.Action("lesson");f.Action("swap");f.Action("go");
+        Check(f.ship==0 && f.armor==0,"Done applies ship");
+        f.Action("go");f.Action("restart");
+        Check(f.ship==0 && f.armor==0,"retry keeps chosen ship");
+
+        // Accumulate real fixed steps, including the sector 12 tie at 69 seconds.
+        for (int level=0;level<Flight.Count;level++) {
+            StartFlight(level);
+            for (int i=0;i<f.par*120;i++) f.clock+=Flight.Step;
+            Check(f.MeetsPar(),"par tie");
+            f.clock+=Flight.Step;
+            Check(!f.MeetsPar(),"one tick over par");
+            if (level!=11) continue;
+            f.clock-=Flight.Step;
+            for (int i=0;i<f.total;i++) f.Bank(f.cargo[i]);
+            Check(f.rating==3 && f.best[11]==6900,"69.00s gets the par star");
+            f.Bank(f.cargo[0]);
+            Check(f.paid==f.total,"ignore repeated delivery after win");
+        }
+        backend.records.Clear();backend.cues.Clear();
+        Console.WriteLine("Chapter navigation, ship previews and exact par checks passed.");
+    }
+
     static void Main()
     {
         TutorialChecks();
@@ -570,6 +611,7 @@ class FlightTests : IBridge
         AudioChecks();
         RimChecks();
         HangarChecks();
+        ReleaseChecks();
         CurrentChecks();
         SurgeChecks();
         RiftChecks();

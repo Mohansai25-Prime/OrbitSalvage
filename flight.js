@@ -47,7 +47,7 @@ class Body {
             "Periapsis", "Burn window", "Ion shear", "Time lock", "Eclipse", "The Warden" ];
         let times = [ 15, 22, 33, 41, 50, 62, 52, 51, 50, 54, 55, 69, 36, 39, 46, 45, 55, 49 ];
         let hints = [
-            "Fly near a gold crate. Press SPACE to tow it to the blue dock.",
+            "Fly near a gold crate. Press Space or tap Tether to tow it.",
             "Swing wide. Planets pull harder when you get close.",
             "Two crates. Skim the glowing edges briefly to avoid a push inward.",
             "Dodge drifting asteroids and wreckage along the dotted paths.",
@@ -224,6 +224,7 @@ class Body {
         ];
         let hiddenTips = Array(Count).fill(0);
         let hideTip = false, reviewing = false;
+        let rigBeforeTip = 0;
         function HasLesson() { return lessons[sector]!=""; }
         function TipKey(i) { return "tutorial."+lessons[i]; }
         function CanSwap() { return sector>Rift && !underway; }
@@ -231,6 +232,7 @@ class Body {
         function ShowTip(review)
         {
             reviewing=review;
+            rigBeforeTip=rig;
             hideTip=hiddenTips[sector]==1;
             state=Briefing;
         }
@@ -247,7 +249,14 @@ class Body {
                 state=reviewing ? Paused : Playing;
                 if (!reviewing) { Cue("launch");return; }
             } else if (cmd=="map" || cmd=="back") {
-                if (reviewing) state=Paused;
+                if (reviewing) {
+                    // Back discards a preview. Only Done applies a different ship.
+                    if (CanSwap() && rig!=rigBeforeTip) {
+                        ship=rig=rigBeforeTip;
+                        armor=ship==3 ? 1 : 0;
+                    }
+                    state=Paused;
+                }
                 else { state=Map;LoadEquipment(); }
             } else if ((cmd=="swap" || cmd=="left" || cmd=="right") && CanSwap()) {
                 let pick=rig;
@@ -258,6 +267,10 @@ class Body {
             Cue("click");
         }
 
+        function MapStart()
+        {
+            return sector>=mapFirst && sector<mapFirst+PageSize ? sector : mapFirst;
+        }
         function Start(index)
         {
             if (index<0 || index>=Count) return;
@@ -426,7 +439,7 @@ class Body {
                 else if (cmd=="go") {
                     if (guideFrom==Paused) state=Playing;
                     else if (guideFrom==Hangar) state=Hangar;
-                    else { Start(sector); return; }
+                    else { Start(guideFrom==Map ? MapStart() : sector); return; }
                 }
                 Cue("click"); return;
             }
@@ -436,7 +449,7 @@ class Body {
                 Cue("click");return;
             }
             if (cmd == "go") {
-                if (state == Map) Start(sector>=mapFirst && sector<mapFirst+PageSize ? sector : mapFirst);
+                if (state == Map) Start(MapStart());
                 else if (state == Home) Start(sector);
                 else if (state == Won) {
                     if (sector == Count-1) { LoadEquipment(); state = Map; Cue("click"); }
@@ -675,8 +688,13 @@ class Body {
             }
         }
 
+        // Use the same centiseconds as the HUD and saved records. Summing the
+        // 120 Hz time step can otherwise put an exact par finish just over par.
+        function Centiseconds(seconds) { return Math.floor(seconds*100+.5); }
+        function MeetsPar() { return Centiseconds(clock)<=par*100; }
         function Bank(b)
         {
+            if (state!=Playing || b.banked) return;
             let freeShot= b.thrown && hook != b;
             if (hook==b) hook=null;
             if (freeShot) shots++;
@@ -693,8 +711,8 @@ class Body {
             }
             if (paid<total) return;
             state=Won;
-            rating=1+(lives==3 ? 1 : 0)+(clock<=par ? 1 : 0);
-            let ticks=Math.max(1,Math.floor(clock*100+.5));
+            rating=1+(lives==3 ? 1 : 0)+(MeetsPar() ? 1 : 0);
+            let ticks=Math.max(1,Centiseconds(clock));
             if (best[sector]==0 || ticks<best[sector]) best[sector]=ticks;
             let previous=TotalStars();
             stars[sector]=Math.max(stars[sector],rating);
@@ -804,7 +822,7 @@ class Body {
         function Digit(n) { return (n<10 ? "0" : "") + n; }
         function TimeText(n)
         {
-            let ticks=Math.floor(n*100+.5);
+            let ticks=Centiseconds(n);
             return Digit(Math.floor(ticks/100.0))+"."+Digit(ticks%100)+"s";
         }
         function Pic(key, x, y, w, h, rot=0, color=White, alpha=1)
@@ -1768,7 +1786,7 @@ class Body {
                     let yy=b.y<165 ? b.y+59 : b.y-59;
                     let xx=Limit(b.x,88,1192);
                     Tile(xx,yy,136,28,Ink,.95,"panel");
-                    Txt("SPACE  LINK",xx,yy,16,Aqua,1,1);
+                    Txt("IN RANGE",xx,yy,16,Aqua,1,1);
                 }
             }
             for (let i=1; i<=8; i++) {
@@ -1816,7 +1834,7 @@ class Body {
             Txt(armor>0 ? "HULL + ARMOR" : "HULL",493,27,14,armor>0 ? Gold : Soft,1);
             for (let i=0;i<3;i++) Tile(506+33*i,55,27,12,i<lives ? Aqua : Dim,1,"key");
             Txt("TIME   /   PAR "+par+"s",670,27,14,Soft,1);
-            Txt(TimeText(clock),669,54,23,clock<=par ? White : Gold);
+            Txt(TimeText(clock),669,54,23,MeetsPar() ? White : Gold);
             Mini(muted ? "MUTED" : "AUDIO","audio",946,42,108);
             Mini("R  RETRY","restart",1072,42,110);
             Mini("P  PAUSE","back",1197,42,114);
@@ -1827,12 +1845,12 @@ class Body {
                 else if (closedFor>0) instruction=DockOpen() ? "Dock open. Bring the crate inside before the ring closes." : "Dock closed. Follow the ring until it opens.";
                 else if (travel>0) instruction="Lead the moving dock or match its speed to deliver.";
             }
-            if (hook==null && Nearest()!=null) instruction="Crate in range. Press SPACE to lock your magnetic tether.";
-            if (sector==13 && hook!=null && !hook.scanned) instruction="Activate Overdrive while the crate is in the violet ring.";
-            if (sector==14 && hook!=null && hook.x>windX) instruction="Activate Null field before the crate enters the current.";
-            if (sector==15 && hook!=null && hook.scanned) instruction="Activate Stasis near the dock to open it for four seconds.";
+            if (hook==null && Nearest()!=null) instruction="Crate in range. Press Space or tap Tether to connect.";
+            if (sector==13 && hook!=null && !hook.scanned && !Running(1)) instruction="Activate Overdrive while the crate is in the violet ring.";
+            if (sector==14 && hook!=null && hook.x>windX && !Running(2)) instruction="Activate Null field before the crate enters the current.";
+            if (sector==15 && hook!=null && hook.scanned && !Running(3)) instruction="Activate Stasis near the dock to open it for four seconds.";
             if (sector==Boss && hook!=null) instruction="Release the core toward the Warden or shield and tow it into the target.";
-            if (sector==Boss && rays>0) instruction="Dodge the red beams or activate Shield.";
+            if (sector==Boss && rays>0) instruction=Running(0) ? "Shield active. Steer clear before it expires." : "Dodge the red beams or activate Shield.";
             if (HasCurrent() && tug.exposure>.3 && EdgeDepth(tug)>0 && rays==0)
                 instruction=tug.exposure<GraceTime() ? "Solar current building. Turn inward before the gold ring fills." : "Ride the current back toward the center.";
             Txt(noticeTime>0 ? notice : instruction,640,656,21,noticeTime>0 ? flashColor : White,0,1);

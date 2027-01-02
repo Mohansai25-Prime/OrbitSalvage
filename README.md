@@ -29,7 +29,7 @@ Choose **Launch mission**, read the tether tip and select **Start level**. Hold 
 | Change ships before launch in sectors 14–18 | Left or right arrow, then Enter |
 | Launch a Core sector directly from the title screen | 1–6 |
 
-On a phone, turn the screen sideways, hold to steer and tap **Tether** or **Release**. To play without a connection, extract the offline ZIP and open the HTML file in a browser.
+On a phone, turn the screen sideways. Steer with one finger on the flight area. Use a second finger for **Tether**, **Release**, **Brake** or your power. To play without a connection, extract the offline ZIP and open the HTML file in a browser.
 
 ## Before you fly
 
@@ -68,8 +68,7 @@ Use **E** or tap the power button during flight. The timer shows how long the ef
 
 **Ion Drift** is an original 96-second synthwave loop. A bass pulse and shimmering arpeggios carry through all 18 sectors. In the browser, press a key, click or tap inside the game to start audio.
 
-Open **Audio mix** from the title screen, choose **Audio** during flight or press **V**. The flight clock stops while you adjust the sliders. Set **Music** and **SFX** independently, use **Test SFX** to hear the tractor beam, then select **Done**. The game remembers each level on this device, including zero. **M** mutes both channels without changing the mix.
-
+Open **Audio mix** from the title screen, choose **Audio** during flight or press **V**. The flight clock stops while you adjust the sliders. Set **Music** and **SFX** independently, use **Test SFX** to hear the tractor beam, then select **Done**. The game remembers each volume on this device, including zero. If the browser blocks storage, your settings, equipment and records last until you close or reload the tab. **M** mutes both channels without changing the mix.
 
 The engine rises in pitch as you accelerate and drops under a towing load. Listen for a short ping when a crate enters tether range. A metal latch confirms the connection. A quick hiss means you released it, and a sharp twang means the line snapped. A slingshot delivery has a different confirmation from a regular drop-off.
 
@@ -91,7 +90,7 @@ A triple beep warns when debris gets close. Watch for orange dotted paths and fl
 
 [![A local surge rises from the Aurora Veil just before the tug is pushed back in Twin wells](current.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
 
-**Core (01–06)** starts with a single crate and builds up to a run between three gravity wells. Unprotected impacts with debris or hard landings on planets break the tether and cost one hull point. Each sector awards one star for delivery, one for finishing at or under par and one for keeping all three hull points. Going over par never ends a run.
+**Core (01–06)** starts with a single crate and builds up to a run between three gravity wells. Unprotected impacts with debris or hard landings on planets break the tether and cost one hull point. Each sector awards one star for delivery, one for finishing at or under par and one for keeping all three hull points. Matching par to the displayed hundredth of a second earns the time star. Going over par never ends a run.
 
 [![Last orbit, the sixth sector, with three planets and drifting space debris](flight.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
 
@@ -108,7 +107,7 @@ A triple beep warns when debris gets close. Watch for orange dotted paths and fl
 
 [![Event horizon with a solar current, violet cargo scanner and timed moving dock](outer-rim.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
 
-**The Rift (13–18)** starts after Event horizon. You can also choose **The Rift** on the title screen or press the right arrow twice. Each briefing offers a ship and a mission power. If you have yet to unlock either, you can borrow it for that flight. Your saved Hangar selection stays intact. Switch to another unlocked ship in sectors 14–18. Collect up to 54 stars across the three chapters.
+**The Rift (13–18)** starts after Event horizon. You can also choose **The Rift** on the title screen or press the right arrow twice. Each briefing offers a ship and a mission power. If you have yet to unlock either, you can borrow it for that flight. Your saved Hangar selection stays intact. Switch to another unlocked ship in sectors 14–18. While reviewing a tip before launch, select **Done** to apply your choice or **Back** to cancel. Collect up to 54 stars across the three chapters.
 
 [![The Rift mission map with recommended ships and the final boss](rift.webp)](https://mohansai25-prime.github.io/OrbitSalvage/)
 
@@ -153,7 +152,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 After editing the shared C# rules, run `python3 sync_web.py` to refresh the browser logic. This [small translator](sync_web.py) handles the syntax used by this project. Review its output when adding new language features. Run `python3 build_offline.py` after web or asset changes to rebuild the standalone game ZIP. Both scripts use the Python standard library.
 
-Run the standalone [flight checks](FlightTests.cs) with Mono. They test tutorial timing, per-mechanic preferences, replay from pause, sound cues, engine response, muting, tether range and obstruction, damage protection, restart, pause, scoring, persistence, scanner rules, wind, timed docks, star milestones, equipment, power effects and recharge times. The tests fly a complete route through every sector and require three stars on each route. They also cover the timing and position of solar surges for the ship and cargo, edge forces, temporary equipment, powered scans, boss targeting and the final victory.
+Run the standalone [flight checks](FlightTests.cs) with Mono. They test tutorial timing, per-mechanic preferences, replay from pause, sound cues, engine response, muting, tether range and obstruction, damage protection, restart, pause, scoring, persistence, scanner rules, wind, timed docks, star milestones, equipment, power effects and recharge times. The tests fly a complete route through every sector and require three stars on each route. They also check exact par finishes, launching from the flight guide, cancelling ship changes, the timing and position of solar surges for the ship and cargo, edge forces, temporary equipment, powered scans, boss targeting and the final victory.
 
 ```sh
 mcs -out:FlightTests.exe Assets/Flight.cs Assets/Display.cs FlightTests.cs
