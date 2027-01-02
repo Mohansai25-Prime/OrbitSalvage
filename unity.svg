@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="146" height="42" viewBox="0 0 146 42" role="img" aria-label="Unity project">
+  <rect x=".5" y=".5" width="145" height="41" rx="9" fill="#0c1c36" stroke="#435978"/>
+  <g fill="none" stroke="#77efd9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m23 10 10 5.5v11L23 32l-10-5.5v-11Z M13 15.5l10 5.6 10-5.6 M23 21v11"/></g>
+  <text x="42" y="26.3" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="14.5" fill="#f6faff">Unity project</text>
+</svg>
